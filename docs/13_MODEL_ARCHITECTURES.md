@@ -60,16 +60,17 @@ Same shape, different knowledge: the DINOv3 version has exactly the architecture
 * how patch positions are encoded: learned vectors vs rotary encoding (RoPE);
 * how the summary vector is formed: the CLS token vs the average of all patch tokens.
 
-## 4. Our best submission: the five-model ensemble
+## 4. Our best submission: the five-member ensemble
 
 ![Best ensemble](figures/13d_best_ensemble.png)
 
-Each test image goes through five models, each at its own input size:
+Each test image goes through five members, each at its own input size:
 
 * the three ConvNeXt models average 8 rotated/mirrored views (TTA);
-* DINOv2 and DINOv3 use the image once, because TTA did not help them.
+* DINOv2 and DINOv3 use the image once, because TTA did not help them;
+* the DINOv2 member is itself the average of five models, one per cross-validation fold.
 
-The five sets of 10 probabilities are averaged with equal weight, and the highest class is the prediction. Kaggle public score: **0.8441**.
+The five sets of 10 probabilities are averaged with weights 1 · 1 · 1 · 2 · 1 (DINOv2 counts twice), and the highest class is the prediction. Kaggle public score: **0.8483** (round 1 with a single DINOv2 model and equal weights: 0.8441).
 
 ## 5. Every architecture we tested
 
@@ -87,6 +88,14 @@ The same numbers as a table:
 | DINOv3 ConvNeXt-Tiny 288 (N1) | 0.840 | 0.833 | |
 | DINOv2-Base 336 (R2) | **0.852** | 0.839 | 0.8321 |
 | DINOv3-Base 384 (N2) | 0.832 | 0.843 | 0.8253 |
-| **Best ensemble (5 models)** | 0.855 (test-like 0.861) | | **0.8441** |
+| DINOv2-Base 336, 5 folds | OOF 0.854 (2,999 images) | | |
+| Round-1 ensemble (5 models, equal weights) | 0.855 (test-like 0.861) | | 0.8441 |
+| **Best ensemble (DINOv2 as 5-fold mean, weight 2)** | 0.856* (test-like 0.863*) | | **0.8483** |
 
-**How to read it:** every single model lands between 0.83 and 0.85, and the differences are mostly within the ±1.5-point noise of the 599 validation images. TTA sometimes helps and sometimes hurts. The gain comes from combining different families, which make different mistakes, and from DINOv3's robustness to the test images' corruptions (see [10](10_RESEARCH_REVIEW_AND_PLAN.md)).
+\* With the fold-0 DINOv2 model standing in for the 5-fold mean (see [10](10_RESEARCH_REVIEW_AND_PLAN.md), "Leaderboard round 2").
+
+**How to read it:** every single model lands between 0.83 and 0.85, and the differences are mostly within the ±1.5-point noise of the 599 validation images. TTA sometimes helps and sometimes hurts. The gains come from:
+
+* combining different families, which make different mistakes;
+* DINOv3's robustness to the test images' corruptions;
+* averaging the five fold models of DINOv2 (see [10](10_RESEARCH_REVIEW_AND_PLAN.md)).

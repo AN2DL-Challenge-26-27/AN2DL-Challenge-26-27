@@ -1,11 +1,17 @@
 {
-  "created": "2026-11-27 19:12",
+  "created": "2026-11-30 21:48",
   "members": [
     "convnext_tiny_224",
     "convnext_tiny_384",
     "convnext_small_288",
     "dinov2_base_336"
   ],
+  "weights": {
+    "convnext_tiny_224": 1.0,
+    "convnext_tiny_384": 1.0,
+    "convnext_small_288": 1.0,
+    "dinov2_base_336": 1.0
+  },
   "member_files": {
     "convnext_tiny_224": [
       "outputs\\submissions\\ensemble_tiny224_tiny384_small288\\val_probabilities_e1_convnext_tiny_drop_copies_fold0.npy",

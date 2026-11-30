@@ -1,0 +1,47 @@
+{
+  "created": "2026-11-30 21:48",
+  "members": [
+    "convnext_tiny_224",
+    "convnext_tiny_384",
+    "convnext_small_288",
+    "dinov2_5fold"
+  ],
+  "weights": {
+    "convnext_tiny_224": 1,
+    "convnext_tiny_384": 1,
+    "convnext_small_288": 1,
+    "dinov2_5fold": 2
+  },
+  "member_files": {
+    "convnext_tiny_224": [
+      "outputs\\submissions\\ensemble_tiny224_tiny384_small288\\val_probabilities_e1_convnext_tiny_drop_copies_fold0.npy",
+      "outputs\\submissions\\ensemble_tiny224_tiny384_small288\\test_probabilities_e1_convnext_tiny_drop_copies_fold0.npy"
+    ],
+    "convnext_tiny_384": [
+      "outputs\\submissions\\ensemble_tiny224_tiny384_small288\\val_probabilities_e2_convnext_tiny_384_fold0.npy",
+      "outputs\\submissions\\ensemble_tiny224_tiny384_small288\\test_probabilities_e2_convnext_tiny_384_fold0.npy"
+    ],
+    "convnext_small_288": [
+      "outputs\\submissions\\ensemble_tiny224_tiny384_small288\\val_probabilities_e3_convnext_small_288_fold0.npy",
+      "outputs\\submissions\\ensemble_tiny224_tiny384_small288\\test_probabilities_e3_convnext_small_288_fold0.npy"
+    ],
+    "dinov2_5fold": [
+      "outputs\\submissions\\dinov2_base_336_notta\\val_probabilities_r2_dinov2_base_336_recipe_fold0_notta.npy",
+      "outputs\\summary\\fold_ensemble_r2_dinov2_base_336_recipe\\test_probabilities.npy"
+    ]
+  },
+  "validation_weighted_f1_ensemble": 0.854,
+  "test_rows": 14736,
+  "predicted_class_counts": {
+    "0": 748,
+    "1": 1544,
+    "2": 2299,
+    "3": 1808,
+    "4": 354,
+    "5": 1664,
+    "6": 1263,
+    "7": 2336,
+    "8": 1184,
+    "9": 1536
+  }
+}

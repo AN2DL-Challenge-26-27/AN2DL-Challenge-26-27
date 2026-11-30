@@ -1,8 +1,11 @@
 {
-  "created": "2026-11-27 19:12",
+  "created": "2026-11-30 21:48",
   "members": [
     "dinov2_base_336"
   ],
+  "weights": {
+    "dinov2_base_336": 1.0
+  },
   "member_files": {
     "dinov2_base_336": [
       "outputs\\submissions\\dinov2_base_336_notta\\val_probabilities_r2_dinov2_base_336_recipe_fold0_notta.npy",

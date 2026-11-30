@@ -10,6 +10,14 @@ order as ``split_fold``) and test probabilities (``sample_submission.csv`` order
 averages them, reports the validation weighted F1 of exactly that combination, checks the
 submission format, and writes ``submission.csv`` + ``ensemble_info.json`` per ensemble into
 ``outputs/submissions/<name>/``.
+
+An ensemble is a list of members (equal weights) or a dict ``{member: weight}`` (weighted mean).
+
+``dinov2_5fold`` uses the mean test probabilities of the five DINOv2 fold models (written by
+``experiments/kaggle_queue.py`` to ``outputs/summary/fold_ensemble_<group>/``). Its validation
+array is the fold-0 model's, because the other four fold models were trained on the fold-0
+validation images: the reported validation score of an ensemble with ``dinov2_5fold`` is
+therefore a proxy (the fold-0 model stands in for the 5-fold mean, which is stronger).
 """
 
 from datetime import datetime
@@ -25,6 +33,7 @@ SUBMISSIONS = ROOT / "outputs" / "submissions"
 CONVNEXT = SUBMISSIONS / "ensemble_tiny224_tiny384_small288"  # 8-way TTA probabilities
 DINOV2 = SUBMISSIONS / "dinov2_base_336_notta"                 # no TTA (TTA lowered its score)
 DINOV3 = ROOT / "outputs" / "runs" / "n2_dinov3_base_384_recipe_fold0"  # no TTA
+DINOV2_5FOLD = ROOT / "outputs" / "summary" / "fold_ensemble_r2_dinov2_base_336_recipe"  # no TTA
 
 MEMBERS = {
     "convnext_tiny_224": (CONVNEXT / "val_probabilities_e1_convnext_tiny_drop_copies_fold0.npy",
@@ -37,6 +46,9 @@ MEMBERS = {
                         DINOV2 / "test_probabilities_r2_dinov2_base_336_recipe_fold0_notta.npy"),
     # DINOv3: probabilities saved by the training run itself (no TTA); Kaggle 0.8253 alone
     "dinov3_base_384": (DINOV3 / "val_probabilities.npy", DINOV3 / "test_probabilities.npy"),
+    # DINOv2, 5 folds (OOF weighted F1 0.8537): mean test probabilities of the fold models; fold-0 validation (proxy)
+    "dinov2_5fold": (DINOV2 / "val_probabilities_r2_dinov2_base_336_recipe_fold0_notta.npy",
+                     DINOV2_5FOLD / "test_probabilities.npy"),
 }
 
 ENSEMBLES = {
@@ -45,6 +57,14 @@ ENSEMBLES = {
     "lb1_c_tiny384_small288_dinov2": ["convnext_tiny_384", "convnext_small_288", "dinov2_base_336"],
     "lb1_d_5models_convnext3_dinov2_dinov3": ["convnext_tiny_224", "convnext_tiny_384", "convnext_small_288",
                                               "dinov2_base_336", "dinov3_base_384"],
+    # Round 2 (2026-11-30): DINOv2 5-fold; weights from experiments/robustness_check.py (clean + test-like + heavy)
+    "lb2_a_convnext3_dinov2x5fold_w2_dinov3": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
+                                               "dinov2_5fold": 2, "dinov3_base_384": 1},
+    "lb2_b_convnext3_dinov2x5fold_w2": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
+                                        "dinov2_5fold": 2},
+    "lb2_c_lb1d_with_dinov2x5fold": ["convnext_tiny_224", "convnext_tiny_384", "convnext_small_288",
+                                     "dinov2_5fold", "dinov3_base_384"],
+    "lb2_d_dinov2x5fold_alone": ["dinov2_5fold"],
 }
 
 
@@ -67,8 +87,10 @@ def main() -> None:
         print(f"member {name:20s} validation wF1 {f1_score(labels, val.argmax(1), average='weighted'):.4f}")
 
     for name, members in ENSEMBLES.items():
-        val = np.mean([loaded[m][0] for m in members], axis=0)
-        test = np.mean([loaded[m][1] for m in members], axis=0)
+        weights = members if isinstance(members, dict) else dict.fromkeys(members, 1.0)
+        total = sum(weights.values())
+        val = sum(w * loaded[m][0] for m, w in weights.items()) / total
+        test = sum(w * loaded[m][1] for m, w in weights.items()) / total
         score = f1_score(labels, val.argmax(1), average="weighted")
         submission = pd.DataFrame({"id": ids, "label": test.argmax(1).astype(int)})
         assert len(submission) == 14736 and submission["id"].is_unique and (submission["id"] == reference).all()
@@ -76,8 +98,8 @@ def main() -> None:
         folder = SUBMISSIONS / name
         folder.mkdir(parents=True, exist_ok=True)
         submission.to_csv(folder / "submission.csv", index=False)
-        info = {"created": datetime.now().strftime("%Y-%m-%d %H:%M"), "members": members,
-                "member_files": {m: [str(p.relative_to(ROOT)) for p in MEMBERS[m]] for m in members},
+        info = {"created": datetime.now().strftime("%Y-%m-%d %H:%M"), "members": list(weights), "weights": weights,
+                "member_files": {m: [str(p.relative_to(ROOT)) for p in MEMBERS[m]] for m in weights},
                 "validation_weighted_f1_ensemble": round(score, 4), "test_rows": len(submission),
                 "predicted_class_counts": submission["label"].value_counts().sort_index().to_dict()}
         (folder / "ensemble_info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")

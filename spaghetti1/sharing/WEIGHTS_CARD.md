@@ -25,9 +25,12 @@ Members use the same TTA choice as the submissions: ConvNeXt with 8-way TTA, DIN
 
 | Members | Val wF1 | Test-like val | Kaggle public |
 | --- | ---: | ---: | ---: |
-| e1 + e2_384 + e3 + r2 + n2 | 0.855 | 0.861 | **0.8441** |
+| e1 + e2_384 + e3 + r2 (5-fold mean, weight 2) + n2 | 0.856* | 0.863* | **0.8483** |
+| e1 + e2_384 + e3 + r2 + n2 | 0.855 | 0.861 | 0.8441 |
 | e2_384 + e3 + r2 | 0.860 | 0.860 | 0.8424 |
 | e1 + e2_384 + e3 | 0.856 | | 0.8371 |
+
+\* Fold-0 validation with the fold-0 r2 model standing in for the mean of its 5 fold models (DINOv2 out-of-fold weighted F1 over all folds: 0.854).
 
 ## Files per run
 

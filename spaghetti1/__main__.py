@@ -30,12 +30,21 @@ from .config import DATA_DIR, NUM_FOLDS, OUTPUT_DIR, PREPROCESS_DIR, PROJECT_DIR
 from .ingestion.dataset import load_manifest, validate_layout
 
 
-# Validated ensembles of the fold-0 runs (validation weighted F1 with 8-way TTA), recorded in the
-# weights package so everyone knows which combination to use.
+# Validated ensembles, recorded in the weights package so everyone knows which combination to use.
 KNOWN_ENSEMBLES = {
-    # Validated combinations of the fold-0 runs, recorded in the weights package. Members use the same
-    # TTA choice as the submissions: ConvNeXt with 8-way TTA, DINOv2/DINOv3 without TTA.
-    "best_kaggle": {
+    # Members use the same TTA choice as the submissions: ConvNeXt with 8-way TTA, DINOv2/DINOv3 without
+    # TTA. Without "weights" the members are averaged with equal weight.
+    "best_kaggle": {  # weighted mean: the DINOv2 slot is the mean of its 5 fold models, at weight 2
+        "runs": ["e1_convnext_tiny_drop_copies_fold0", "e2_convnext_tiny_384_fold0", "e3_convnext_small_288_fold0",
+                 *[f"r2_dinov2_base_336_recipe_fold{k}" for k in range(5)], "n2_dinov3_base_384_recipe_fold0"],
+        "weights": {"e1_convnext_tiny_drop_copies_fold0": 1, "e2_convnext_tiny_384_fold0": 1,
+                    "e3_convnext_small_288_fold0": 1, "r2_dinov2_base_336_recipe (5-fold mean)": 2,
+                    "n2_dinov3_base_384_recipe_fold0": 1},
+        "validation_weighted_f1": 0.8560, "test_like_validation_weighted_f1": 0.8630, "kaggle_public": 0.8483,
+        "note": "fold-0 validation, with the fold-0 DINOv2 model standing in for the 5-fold mean",
+        "submission": "lb2_a_convnext3_dinov2x5fold_w2_dinov3",
+    },
+    "round1_best": {
         "runs": ["e1_convnext_tiny_drop_copies_fold0", "e2_convnext_tiny_384_fold0", "e3_convnext_small_288_fold0",
                  "r2_dinov2_base_336_recipe_fold0", "n2_dinov3_base_384_recipe_fold0"],
         "validation_weighted_f1": 0.8547, "test_like_validation_weighted_f1": 0.8609, "kaggle_public": 0.8441,

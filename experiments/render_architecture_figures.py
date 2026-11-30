@@ -97,7 +97,7 @@ def save(figure, name):
 # --------------------------------------------------------------------------- 13a pipeline
 def pipeline():
     f, a = canvas(20.2, 7.2, "The SPAGHETTI-1 pipeline, from raw images to a submission",
-                  "Every step is a command of the spaghetti1 package; numbers are from the current state (2026-11-27).")
+                  "Every step is a command of the spaghetti1 package; numbers are from the current state (2026-11-30).")
     y, h = 3.0, 2.6
     columns = [
         ("1  Data", "Kaggle an2dl2627\n4,328 labelled\ntraining images\n14,736 test images\n256 × 256 RGB, 10 classes"),
@@ -112,17 +112,17 @@ def pipeline():
         x += 2.85
     # models column
     models = [("ConvNeXt-Tiny 224 · TTA", BLUE), ("ConvNeXt-Tiny 384 · TTA", BLUE), ("ConvNeXt-Small 288 · TTA", BLUE),
-              ("DINOv2-Base 336", ORANGE), ("DINOv3-Base 384", AQUA)]
+              ("DINOv2-Base 336 · 5 folds", ORANGE), ("DINOv3-Base 384", AQUA)]
     mx, mw, mh = x, 3.0, 0.5
-    label(a, mx + mw / 2, y + h + 0.6, "5  Five models (fold 0)", size=10.5, color=INK, weight="bold")
+    label(a, mx + mw / 2, y + h + 0.6, "5  Five members", size=10.5, color=INK, weight="bold")
     for index, (name, color) in enumerate(models):
         my = y + h + 0.35 - (index + 1) * 0.68
         box(a, mx, my, mw, mh, name, color=color, fontsize=9)
         arrow(a, mx + mw, my + mh / 2, mx + mw + 0.45, y + h / 2)
     x = mx + mw + 0.45
-    box(a, x, y + 0.45, 2.6, 1.7, "6  Ensemble\naverage the 10 class\nprobabilities of\nthe 5 models\n→ highest class", fontsize=9)
+    box(a, x, y + 0.45, 2.6, 1.7, "6  Ensemble\nweighted average of\nthe 10 class probabilities\n(DINOv2 counts twice)\n→ highest class", fontsize=9)
     arrow(a, x + 2.6, y + h / 2, x + 2.95, y + h / 2)
-    box(a, x + 2.95, y + 0.75, 1.95, 1.1, "submission.csv\nKaggle 0.8441\n(best so far)", fontsize=9)
+    box(a, x + 2.95, y + 0.75, 1.95, 1.1, "submission.csv\nKaggle 0.8483\n(best so far)", fontsize=9)
     label(a, 0.3, 1.6, "TTA = 8 rotated/mirrored views averaged at prediction time (ConvNeXt only; it did not help DINOv2).",
           size=9.5, ha="left")
     label(a, 0.3, 1.15, "Colours mark the model family in every figure:", size=9.5, ha="left")
@@ -256,12 +256,12 @@ def vit():
 
 # --------------------------------------------------------------------------- 13d best ensemble
 def ensemble():
-    f, a = canvas(15, 8.0, "Our best submission: a five-model ensemble (Kaggle public 0.8441)",
-                  "Each model sees the same test image at its own input size; the ten class probabilities are averaged with equal weight.")
+    f, a = canvas(15, 8.0, "Our best submission: a five-member ensemble (Kaggle public 0.8483)",
+                  "Each member sees the same test image at its own input size; the ten class probabilities are averaged (DINOv2 with weight 2).")
     members = [("ConvNeXt-Tiny", "224 px · 8-view TTA", "val 0.844", BLUE),
                ("ConvNeXt-Tiny", "384 px · 8-view TTA", "val 0.846", BLUE),
                ("ConvNeXt-Small", "288 px · 8-view TTA", "val 0.847", BLUE),
-               ("DINOv2-Base", "336 px · no TTA", "val 0.851", ORANGE),
+               ("DINOv2-Base × 5 folds", "336 px · no TTA", "OOF 0.854 · ×2", ORANGE),
                ("DINOv3-Base", "384 px · no TTA", "val 0.832 · most robust", AQUA)]
     box(a, 0.4, 3.0, 2.0, 1.4, "Test image\n256 × 256\n(one of 14,736)", fontsize=9.5)
     top = 6.1
@@ -272,12 +272,14 @@ def ensemble():
         box(a, 7.9, y + 0.1, 1.7, 0.6, "10 probabilities", fontsize=8.5, bold_first=False)
         arrow(a, 7.4, y + 0.4, 7.9, y + 0.4)
         arrow(a, 9.6, y + 0.4, 10.3, 3.7)
-    box(a, 10.3, 2.95, 2.0, 1.5, "Average\n(equal weights)\n→ class with the\nhighest probability", fontsize=9)
+    box(a, 10.3, 2.95, 2.0, 1.5, "Weighted average\n1 · 1 · 1 · 2 · 1\n→ class with the\nhighest probability", fontsize=9)
     arrow(a, 12.3, 3.7, 12.8, 3.7)
     box(a, 12.8, 3.05, 1.9, 1.3, "Prediction\none of 10 classes\n→ submission.csv", fontsize=9)
-    label(a, 0.4, 1.25, "Ensemble scores: clean validation 0.855 · test-like validation 0.861 · Kaggle public 0.8441.", size=9.5, ha="left")
-    label(a, 0.4, 0.85, "Adding DINOv3 lowered clean validation but raised the Kaggle score (0.8424 → 0.8441):", size=9.5, ha="left")
-    label(a, 0.4, 0.45, "its robustness to the test images' corruptions matters more than its clean score.", size=9.5, ha="left")
+    label(a, 0.4, 1.25, "Kaggle public: 0.8424 (ConvNeXt + DINOv2) → 0.8441 (+ DINOv3, robust to corruptions) → 0.8483 "
+                        "(DINOv2 as the mean of 5 fold models, weight 2).", size=9.5, ha="left")
+    label(a, 0.4, 0.85, "Fold-0 validation of this ensemble: clean 0.856 · test-like 0.863 (the fold-0 DINOv2 model stands in for the "
+                        "5-fold mean,", size=9.5, ha="left")
+    label(a, 0.4, 0.45, "which cannot be scored on fold 0 because four of its models were trained on those images).", size=9.5, ha="left")
     save(f, "13d_best_ensemble.png")
 
 
@@ -292,6 +294,7 @@ def scores():
         ("DINOv3 ConvNeXt-Tiny 288 (N1)", AQUA, 0.840, 0.833, None),
         ("DINOv2-Base 336 (R2)", ORANGE, 0.852, 0.839, 0.8321),
         ("DINOv3-Base 384 (N2)", AQUA, 0.832, 0.843, 0.8253),
+        ("DINOv2-Base 336, 5 folds (OOF, 2,999 images)", ORANGE, 0.854, None, None),
     ]
     f, a = plt.subplots(figsize=(11.5, 6.4))
     f.patch.set_facecolor(SURFACE)
@@ -313,7 +316,7 @@ def scores():
     for tick, row in zip(a.get_yticklabels(), list(reversed(rows))):
         tick.set_color(INK)
     a.set_xlim(0.818, 0.868)
-    a.set_xlabel("Weighted F1 (fold-0 validation: 599 images, about ±1.5 points of noise)", color=MUTED)
+    a.set_xlabel("Weighted F1 (fold-0 validation: 599 images, about ±1.5 points of noise; last row: all 5 folds)", color=MUTED)
     a.grid(axis="x", color=GRID, lw=0.8)
     a.set_axisbelow(True)
     for side in ("top", "right", "left"):
@@ -322,9 +325,9 @@ def scores():
     a.tick_params(axis="y", length=0)
     a.tick_params(axis="x", colors=MUTED)
     a.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=3, frameon=False, fontsize=9.5)
-    a.set_title("Every architecture we tested (single models, fold 0)", loc="left", fontsize=13, weight="bold", pad=34)
+    a.set_title("Every architecture we tested (single models)", loc="left", fontsize=13, weight="bold", pad=34)
     f.text(0.01, -0.02, "Numbers next to each row: clean validation, and the Kaggle score where the model was submitted alone. "
-                        "Best ensemble (5 models): Kaggle 0.8441.", fontsize=8.5, color=MUTED)
+                        "Best ensemble (5 members, DINOv2 as a 5-fold mean): Kaggle 0.8483.", fontsize=8.5, color=MUTED)
     OUT.mkdir(parents=True, exist_ok=True)
     f.savefig(OUT / "13e_model_scores.png", dpi=150, bbox_inches="tight", facecolor=SURFACE)
     plt.close(f)

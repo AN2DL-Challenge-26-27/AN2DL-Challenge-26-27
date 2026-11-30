@@ -147,6 +147,16 @@ With 599 images, differences below about 1.5 points are within noise.
 
 In the ensembles, ConvNeXt members use their TTA probabilities; DINOv2 and DINOv3 use probabilities without TTA.
 
+### DINOv2 on all 5 folds (2026-11-30)
+
+The R2 recipe was trained on every fold: folds 2–4 on the laptop (68–79 min each with the temperature guard), fold 1 on Colab. Each fold has about 600 validation images; together they cover all 2,999 originals and unique images once (out-of-fold, OOF).
+
+| Fold | 0 | 1 | 2 | 3 | 4 | **OOF (2,999 images)** |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Weighted F1 (no TTA) | 0.851 | 0.838 | 0.863 | 0.865 | 0.850 | **0.854** |
+
+The fold scores spread over 2.7 points, about the ±1.5-point noise expected from 600 images. The OOF score is the most reliable single-model number so far. On the test set, each fold model agrees with the 5-fold mean on 94–95% of the images, and two fold models agree with each other on 91%. Averaging the five therefore removes real model-to-model noise.
+
 ### Findings
 
 1. **Label policy:** the three policies are within noise. `drop_copies` is marginally best and fastest, and it avoids contradictory labels, so it is the working default for the next experiments. `as_given` is clearly worse on the irregular class.
@@ -161,12 +171,14 @@ In the ensembles, ConvNeXt members use their TTA probabilities; DINOv2 and DINOv
 9. **Research recipe (R1, R2):** MixUp, EMA, layer-wise LR decay, and no class weights did not help ConvNeXt (0.831 vs 0.843) but work well for DINOv2. DINOv2 is the best single model (0.852) and the strongest on tight spirals.
 10. **DINOv3 (N1, N2):** lower on clean validation (0.832–0.840) but by far the most robust to test-like corruptions (−0.1 to −0.9 points vs −1.0 to −2.8 for the others). On Kaggle it lost only 0.7 points from validation, while the other models lost about 1.8.
 11. **Test-like validation:** scoring the validation images with test-like corruptions tracks the leaderboard better than clean validation. It correctly predicted that adding DINOv3 helps (Kaggle 0.8424 → 0.8441).
+12. **Fold averaging (2026-11-30):** replacing the single fold-0 DINOv2 by the mean of its 5 fold models, at weight 2 in the ensemble, raised Kaggle from 0.8441 to **0.8483**. The weight was chosen with clean, test-like and heavy validation (see 10, "Leaderboard round 2").
 
 ### Conclusions so far
 
 * Single models plateau at about 0.84–0.85 on fold 0. The gains come from diversity (ConvNeXt + DINOv2 + DINOv3) and from robustness to the test corruptions.
 * Choose models and ensembles by **clean and test-like validation together**.
-* With only 599 validation images, the next comparisons should use out-of-fold predictions over all 5 folds (about 3,000 images). 5-fold DINOv2 and DINOv3 runs are prepared for Colab (see 11).
+* With only 599 validation images, the next comparisons should use out-of-fold predictions over all 5 folds (about 3,000 images). DINOv2 has all 5 folds (OOF 0.854); 5-fold DINOv3 is next (see 10 and 11).
+* Averaging fold models is a reliable gain on Kaggle (+0.4 points for DINOv2).
 
 ## What has been implemented and tested (summary)
 
@@ -179,14 +191,15 @@ In the ensembles, ConvNeXt members use their TTA probabilities; DINOv2 and DINOv
 | Backbones | ConvNeXt-Tiny, ConvNeXt-Small (ImageNet-22k pretrained, `timm`) | E0–E3 | Single models plateau at about 0.845 |
 | Input size | 224, 288, 384 px | E1a, E2a, E2b | No clear gain on fold 0 |
 | Test-time augmentation | 8-way rotation/flip averaging | Every run | −1.3 to +0.6 points; not reliable alone |
-| Ensembling | Average of class probabilities | Fold-0 validation and Kaggle | +1 point on validation; best Kaggle 0.8441 with five models |
+| Ensembling | Average of class probabilities, optionally weighted | Fold-0 validation and Kaggle | +1 point on validation; best Kaggle 0.8483 (five members, DINOv2 as a 5-fold mean at weight 2) |
+| 5-fold training | All folds of one recipe, OOF score, fold-mean test probabilities (`experiments/kaggle_queue.py`) | DINOv2 R2 (laptop + Colab) | OOF 0.854; +0.4 points on Kaggle in the ensemble |
 | Reproduction | `evaluate` / `predict` from saved weights, weights package with checksums | CPU re-scoring | TTA score reproduced exactly (0.8441); see 09 |
 | Research recipe | EMA, MixUp (no CutMix), layer-wise LR decay, unweighted loss | R1, R2 | No gain on ConvNeXt; used for DINOv2 and DINOv3 |
 | Newer backbones | DINOv2-Base, DINOv3 ViT-B and ConvNeXt-Tiny | R2, N1, N2 | DINOv2 best single model; DINOv3 most robust, helps the ensemble on Kaggle |
 | Robustness validation | Validation images with test-like corruptions (`experiments/robustness_check.py`) | All models, ensembles | Tracks the leaderboard better than clean validation |
-| Cloud training | Colab and Kaggle notebooks, multi-GPU queue, float16 for T4, result and weight exports | End to end on the laptop GPU in float16 | Not yet run on Colab or Kaggle |
+| Cloud training | Colab and Kaggle notebooks, multi-GPU queue, float16 for T4, result and weight exports | Colab (DINOv2 fold 1), laptop | Works, but Colab took about 3 h per fold vs about 75 min on the laptop |
 | GPU temperature guard | Pauses training at 82 °C, resumes at 72 °C | All laptop runs since R1 | GPU never above 84 °C; about 2× longer runs |
-| Not yet tested | 5-fold training (prepared), calibration and per-class multipliers, pseudo-labelling, EVA-02 or ConvNeXt-V2 | | Planned in 10 |
+| Not yet tested | 5-fold DINOv3 (prepared), calibration and per-class multipliers, pseudo-labelling, EVA-02 or ConvNeXt-V2 | | Planned in 10 |
 
 ## Submissions
 
@@ -199,7 +212,13 @@ In the ensembles, ConvNeXt members use their TTA probabilities; DINOv2 and DINOv
 | `lb1_b_4models_convnext3_dinov2/submission.csv` | 3 ConvNeXt + DINOv2 | 0.859 | 0.8410 |
 | `lb1_c_tiny384_small288_dinov2/submission.csv` | Tiny-384 + Small-288 + DINOv2 | 0.860 | 0.8424 |
 | `n2_dinov3_base_384_recipe_fold0/submission.csv` | DINOv3-Base 384 alone (no TTA) | 0.832 | 0.8253 |
-| `lb1_d_5models_convnext3_dinov2_dinov3/submission.csv` | 3 ConvNeXt + DINOv2 + DINOv3 | 0.855 (test-like 0.861) | **0.8441** |
+| `lb1_d_5models_convnext3_dinov2_dinov3/submission.csv` | 3 ConvNeXt + DINOv2 + DINOv3 | 0.855 (test-like 0.861) | 0.8441 |
+| `lb2_a_convnext3_dinov2x5fold_w2_dinov3/submission.csv` | 3 ConvNeXt + DINOv2 5-fold mean (weight 2) + DINOv3 | 0.856* (test-like 0.863*) | **0.8483** |
+| `lb2_b_convnext3_dinov2x5fold_w2/submission.csv` | 3 ConvNeXt + DINOv2 5-fold mean (weight 2) | 0.854* (test-like 0.866*) | |
+| `lb2_c_lb1d_with_dinov2x5fold/submission.csv` | as lb1_d, DINOv2 as 5-fold mean (equal weights) | 0.855* (test-like 0.861*) | |
+| `lb2_d_dinov2x5fold_alone/submission.csv` | DINOv2 5-fold mean alone | OOF 0.854 | |
+
+\* Fold-0 validation with the fold-0 DINOv2 model standing in for the 5-fold mean. The other four fold models were trained on the fold-0 validation images, so the mean itself cannot be scored there. These numbers are therefore pessimistic.
 
 **Validation vs leaderboard (2026-11-27).** The 3-model ensemble scored 0.8371 on the public leaderboard, 1.9 points below its fold-0 validation score. The test set shows the same predicted class mix as validation (no class or label-convention shift), but the models are slightly less confident on test images (mean top probability 0.813 vs 0.829), most of all on images least similar to the training set. The likely causes are: selection of epochs and ensemble on the same 599 images (optimistic), validation noise (±1.5 points), mild test-domain shift, and fold-0 models trained on 80% of the data. Expect leaderboard scores about 2 points below fold-0 validation; 5-fold out-of-fold scores, full-data models, and pseudo-labelling are the planned remedies (see 10).
 

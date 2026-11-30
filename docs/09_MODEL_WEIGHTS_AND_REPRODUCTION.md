@@ -43,7 +43,9 @@ spaghetti1_weights_v2/
 
 All models are trained on CV fold 0 and scored on its 599 originals and unique images. The backbones are general-purpose pretrained `timm` models (ImageNet-22k ConvNeXt, DINOv2 LVD-142M, DINOv3 LVD-1689M web images), as the competition rules require. `last.pt` (the optimizer state for resuming training) is not included. It is three times larger and is not needed to evaluate or predict.
 
-**Best combination on Kaggle (0.8441):** `e1_convnext_tiny_drop_copies_fold0` + `e2_convnext_tiny_384_fold0` + `e3_convnext_small_288_fold0` (TTA probabilities) + `r2_dinov2_base_336_recipe_fold0` + `n2_dinov3_base_384_recipe_fold0` (probabilities without TTA). Validation 0.855, test-like validation 0.861. `weights_info.json` records this and the two other Kaggle-scored ensembles.
+**Best combination on Kaggle (0.8483, round 2):** the three ConvNeXt runs below (TTA, weight 1 each), the mean of the five DINOv2 fold models `r2_dinov2_base_336_recipe_fold0`..`fold4` (no TTA, weight 2), and `n2_dinov3_base_384_recipe_fold0` (no TTA, weight 1); file `lb2_a_convnext3_dinov2x5fold_w2_dinov3`. The weights of DINOv2 folds 2-4 are in `spaghetti1_weights_laptop_dinov2_5fold.zip` (987 MB); fold 1 was trained on Colab and its run folder is shared separately (`r2_dinov2_base_336_recipe_fold1-*.zip`).
+
+**Round-1 best (0.8441):** `e1_convnext_tiny_drop_copies_fold0` + `e2_convnext_tiny_384_fold0` + `e3_convnext_small_288_fold0` (TTA probabilities) + `r2_dinov2_base_336_recipe_fold0` + `n2_dinov3_base_384_recipe_fold0` (probabilities without TTA). Validation 0.855, test-like validation 0.861. `weights_info.json` records this and the two other Kaggle-scored ensembles.
 
 ## A · Uploading (done once)
 
@@ -120,7 +122,8 @@ All files are in `results/submissions/` (with `ensemble_info.json` and, on Drive
 
 | Folder | Models | Val wF1 | Kaggle public |
 | --- | --- | ---: | ---: |
-| `lb1_d_5models_convnext3_dinov2_dinov3` | 3 ConvNeXt + DINOv2 + DINOv3 | 0.855 (test-like 0.861) | **0.8441** |
+| `lb2_a_convnext3_dinov2x5fold_w2_dinov3` | 3 ConvNeXt + DINOv2 5-fold mean (weight 2) + DINOv3 | 0.856* (test-like 0.863*) | **0.8483** |
+| `lb1_d_5models_convnext3_dinov2_dinov3` | 3 ConvNeXt + DINOv2 + DINOv3 | 0.855 (test-like 0.861) | 0.8441 |
 | `lb1_c_tiny384_small288_dinov2` | ConvNeXt Tiny-384 + Small-288 + DINOv2 | 0.860 | 0.8424 |
 | `lb1_b_4models_convnext3_dinov2` | 3 ConvNeXt + DINOv2 | 0.859 | 0.8410 |
 | `ensemble_tiny224_tiny384_small288` | 3 ConvNeXt (TTA) | 0.856 | 0.8371 |
@@ -128,3 +131,6 @@ All files are in `results/submissions/` (with `ensemble_info.json` and, on Drive
 | `n2_dinov3_base_384_recipe_fold0` | DINOv3 ViT-B/16 384 | 0.832 | 0.8253 |
 | `ensemble_tiny224_tiny384` | ConvNeXt Tiny-224 + Tiny-384 (TTA) | 0.846 | |
 | `e0_convnext_tiny_original_fold0` | ConvNeXt-Tiny 224 baseline | 0.836 | |
+| `lb2_b_...`, `lb2_c_...`, `lb2_d_...` | round-2 alternatives (see 10) | | not submitted |
+
+\* Fold-0 validation with the fold-0 DINOv2 model standing in for the 5-fold mean.

@@ -42,7 +42,7 @@ The competition computes F1 for each of the 10 classes and averages them, **weig
 
 ### Public and private leaderboard
 
-Kaggle splits the test set in two hidden parts. The **public** leaderboard shows the score on one part right away. The **final ranking** uses the other, **private** part. A model tuned too closely to the public part can drop on the private part. So we make decisions with our own validation (section 3) and use the public leaderboard only as a check. Our best public score so far is **0.8441**.
+Kaggle splits the test set in two hidden parts. The **public** leaderboard shows the score on one part right away. The **final ranking** uses the other, **private** part. A model tuned too closely to the public part can drop on the private part. So we make decisions with our own validation (section 3) and use the public leaderboard only as a check. Our best public score so far is **0.8483**.
 
 ---
 
@@ -226,7 +226,8 @@ An **ensemble** averages the probabilities of several models. If the models make
 
 * Three similar ConvNeXt models shared about 82% of their errors and gained little from each other.
 * Adding DINOv2, a different family, raised the Kaggle score from 0.8371 to 0.8424.
-* Adding DINOv3 as well raised it to **0.8441**.
+* Adding DINOv3 as well raised it to 0.8441.
+* Replacing the single DINOv2 model by the average of its five fold models (see *K-fold cross-validation* in section 3), with double weight, raised it to **0.8483**. Averaging models of the same kind trained on different data also reduces random errors.
 
 To check diversity we count **shared errors**: the share of one model's mistakes that the other model also makes.
 

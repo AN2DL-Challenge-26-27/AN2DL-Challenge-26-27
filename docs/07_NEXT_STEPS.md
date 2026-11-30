@@ -37,19 +37,20 @@ For E1, also report F1 on the 2/3 and 5/6 classes separately. That is where the 
 * Performance on test-like corruptions: evaluate validation images with augmentation turned on as a robustness check.
 * The two blank test frames (test_13385, test_13646): they get whatever the model predicts. That is 2 of 14,736 rows and not worth special handling.
 
-## Status (2026-11-27)
+## Status (2026-11-30)
 
 Done:
 
 * E0 (baseline), E1 (label policies), resolution 288/384, ConvNeXt-Small, TTA;
 * the research recipe (R1, R2), DINOv2 (R2), DINOv3 (N1, N2);
-* the robustness check, and six leaderboard submissions (best 0.8441).
+* the robustness check, and six leaderboard submissions in round 1 (best 0.8441);
+* 5-fold DINOv2 (OOF 0.854) and the round-2 submission (Kaggle **0.8483**).
 
 Results are in [08](08_TRAINING_AND_RESULTS.md); the reasoning and leaderboard lessons are in [10](10_RESEARCH_REVIEW_AND_PLAN.md).
 
 Open, in this order:
 
-1. 5-fold DINOv2 and 5-fold DINOv3, in Colab (prepared, see [11](11_CLOUD_TRAINING.md)).
+1. 5-fold DINOv3 (laptop queue about 6 h, or Colab; see [11](11_CLOUD_TRAINING.md)).
 2. Out-of-fold ensemble selection by clean and test-like validation.
 3. Calibration and per-class multipliers.
 4. Pseudo-labelling.

@@ -125,9 +125,10 @@ Share of errors also made by the other model, as a fraction of the smaller error
 | R2 | Done | 0.852 | 0.839 | 0.8321 |
 | N1 | Done | 0.840 | 0.833 | |
 | N2 | Done | 0.832 | 0.843 | 0.8253 |
-| 5-fold DINOv2 / DINOv3 | Prepared for Colab (notebook 03, see 11) | | | |
+| 5-fold DINOv2 | Done (laptop folds 2-4, Colab fold 1) | OOF 0.854 | | |
+| 5-fold DINOv3 | Prepared (laptop queue or Colab notebook 03) | | | |
 
-**Best Kaggle score: 0.8441** (`lb1_d_5models_convnext3_dinov2_dinov3`, see the last section).
+**Best Kaggle score: 0.8483** (`lb2_a_convnext3_dinov2x5fold_w2_dinov3`, see "Leaderboard round 2" at the end).
 
 ## Leaderboard round 1 (2026-11-27)
 
@@ -188,3 +189,35 @@ Adding DINOv3 was expected to be neutral. On Kaggle it **raised the best score f
 * **DINOv3 earns its place through robustness**, not through its clean score. Updated plan: 5-fold DINOv2 first (`dinov2_5fold`), then 5-fold DINOv3 (`dinov3_5fold`). The final ensemble combines both fold sets with the ConvNeXt models.
 
 The gain is small (+0.17 points from 2.4% changed predictions). Since the final ranking uses a hidden part of the test set, avoid tuning finely on the public leaderboard.
+
+## Leaderboard round 2: DINOv2 on 5 folds (2026-11-30)
+
+DINOv2 (R2 recipe) was trained on all 5 folds: OOF weighted F1 **0.854** over 2,999 images (folds 0.851 / 0.838 / 0.863 / 0.865 / 0.850, see 08). Its test probabilities are the mean of the five fold models (`outputs/summary/fold_ensemble_r2_dinov2_base_336_recipe/`, written by `experiments/kaggle_queue.py`).
+
+**How the ensemble weights were chosen.** The ConvNeXt and DINOv3 members exist only for fold 0, so ensembles can only be scored on the fold-0 validation images. There the fold-0 DINOv2 model stands in for the 5-fold mean, because the other four fold models were trained on those images. `experiments/robustness_check.py` now saves the fold-0 probabilities (`outputs/robustness/fold0_probabilities.npz`) and scores a grid of weights (ConvNeXt models at weight 1):
+
+| Weights DINOv2 / DINOv3 | Clean | Test-like | Heavy | Mean |
+| --- | ---: | ---: | ---: | ---: |
+| 1 / 0 | 0.8593 | 0.8627 | 0.8405 | 0.8542 |
+| 1 / 1 (round 1, `lb1_d`) | 0.8547 | 0.8609 | 0.8431 | 0.8529 |
+| 1.5 / 0 | 0.8574 | 0.8624 | 0.8453 | 0.8550 |
+| 2 / 0 | 0.8540 | **0.8659** | 0.8469 | 0.8556 |
+| **2 / 1** | **0.8560** | 0.8630 | **0.8484** | **0.8558** |
+| 3 / 1 | 0.8555 | 0.8592 | 0.8378 | 0.8508 |
+| 1 / 2 | 0.8464 | 0.8607 | 0.8379 | 0.8483 |
+
+The differences are within the noise of 599 images, but two signals agree: DINOv2 deserves more weight (and the 5-fold mean is stronger than the stand-in), and DINOv3 helps under heavy corruptions, as on Kaggle in round 1.
+
+| File (`results/submissions/`) | Members (weights) | Kaggle public |
+| --- | --- | ---: |
+| `lb2_a_convnext3_dinov2x5fold_w2_dinov3` | 3 ConvNeXt (1) + DINOv2 5-fold (2) + DINOv3 (1) | **0.8483** |
+| `lb2_b_convnext3_dinov2x5fold_w2` | 3 ConvNeXt (1) + DINOv2 5-fold (2) | not submitted |
+| `lb2_c_lb1d_with_dinov2x5fold` | as `lb1_d`, DINOv2 as 5-fold mean | not submitted |
+| `lb2_d_dinov2x5fold_alone` | DINOv2 5-fold mean alone | not submitted |
+
+`lb2_a` changes 1.6% of the predictions of `lb1_d` and gains **+0.42 points (0.8441 to 0.8483)**, the largest single step since adding DINOv2. Lessons:
+
+* **Fold averaging pays off.** Each fold model agrees with the 5-fold mean on only 94-95% of test images; averaging removes this model-to-model noise.
+* The weight choice by clean + test-like + heavy validation worked again.
+* Next: **5-fold DINOv3** (`r2`-style queue with the `n2_*_fold1..4` configs), then the same weight check with both fold sets.
+

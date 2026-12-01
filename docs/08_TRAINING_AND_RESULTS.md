@@ -31,7 +31,7 @@ python -m spaghetti1 train --config configs/experiments/r2_dinov2_base_336_recip
 | `dinov2_base` | `vit_base_patch14_reg4_dinov2.lvd142m` | 336 px, batch 8 × 4, gradient checkpointing, LR 2e-4, layer decay 0.75 | yes (R2) |
 | `dinov3_base` | `vit_base_patch16_dinov3.lvd1689m` | 384 px, batch 8 × 4, gradient checkpointing, LR 2e-4, layer decay 0.75 | yes (N2) |
 | `dinov3_convnext_tiny` | `convnext_tiny.dinov3_lvd1689m` | 288 px, batch 32 | yes (N1) |
-| `eva02_base` | `eva02_base_patch14_448.mim_in22k_ft_in22k_in1k` | 336 px, batch 8 × 4, gradient checkpointing, LR 2e-4, layer decay 0.75 | no |
+| `eva02_base` | `eva02_base_patch14_448.mim_in22k_ft_in22k_in1k` | 336 px, batch 8 × 4, gradient checkpointing, LR 2e-4, layer decay 0.75 | yes (N3) |
 
 All presets are general-purpose pretrained models, as the rules require. To add a model, add one entry to `MODEL_PRESETS` in [models.py](../spaghetti1/training/models.py), or simply write its `timm` name in `MODEL=`.
 
@@ -101,6 +101,7 @@ Each result on this page has its config file in `configs/experiments/` (they res
 | R2 | `r2_dinov2_base_336_recipe_fold0.env` |
 | N1 | `n1_dinov3_convnext_tiny_288_fold0.env` |
 | N2 | `n2_dinov3_base_384_recipe_fold0.env` |
+| N3 | `n3_eva02_base_336_recipe_fold0.env` |
 
 For the 5-fold plan, `r2_dinov2_base_336_recipe_fold1.env` … `fold4.env` and `n2_dinov3_base_384_recipe_fold1.env` … `fold4.env` inherit from their fold-0 file and change only `FOLD`. The Colab and Kaggle notebooks use them (see 11).
 
@@ -141,6 +142,7 @@ With 599 images, differences below about 1.5 points are within noise.
 | R2 | DINOv2-Base | 336 | drop_copies, research recipe | **0.852** | 0.839 | 0.38 | 0.81 | 0.72 |
 | N1 | DINOv3 ConvNeXt-Tiny | 288 | drop_copies | 0.840 | 0.833 | 0.52 | 0.76 | 0.66 |
 | N2 | DINOv3 ViT-B/16 | 384 | drop_copies, research recipe | 0.832 | 0.843 | 0.43 | 0.77 | 0.69 |
+| N3 | EVA-02-Base | 336 | drop_copies, research recipe | 0.846 | 0.840 | 0.49 | 0.78 | 0.69 |
 | Ensemble | E1a + E2b + E3 (average of TTA probabilities) | | | | 0.856 | 0.57 | 0.78 | 0.70 |
 | Ensemble | E1a + E2b + E3 + R2 | | | | **0.859** | 0.59 | 0.78 | 0.72 |
 | Ensemble | E1a + E2b + E3 + R2 + N2 (best on Kaggle: 0.8441) | | | | 0.855 (test-like 0.861) | | | |
@@ -195,11 +197,11 @@ The fold scores spread over 2.7 points, about the ±1.5-point noise expected fro
 | 5-fold training | All folds of one recipe, OOF score, fold-mean test probabilities (`experiments/kaggle_queue.py`) | DINOv2 R2 (laptop + Colab) | OOF 0.854; +0.4 points on Kaggle in the ensemble |
 | Reproduction | `evaluate` / `predict` from saved weights, weights package with checksums | CPU re-scoring | TTA score reproduced exactly (0.8441); see 09 |
 | Research recipe | EMA, MixUp (no CutMix), layer-wise LR decay, unweighted loss | R1, R2 | No gain on ConvNeXt; used for DINOv2 and DINOv3 |
-| Newer backbones | DINOv2-Base, DINOv3 ViT-B and ConvNeXt-Tiny | R2, N1, N2 | DINOv2 best single model; DINOv3 most robust, helps the ensemble on Kaggle |
+| Newer backbones | DINOv2-Base, DINOv3 ViT-B and ConvNeXt-Tiny, EVA-02-Base | R2, N1, N2, N3 | DINOv2 best single model; DINOv3 most robust, helps the ensemble on Kaggle; EVA-02 second-best single model on fold 0 (0.846) |
 | Robustness validation | Validation images with test-like corruptions (`experiments/robustness_check.py`) | All models, ensembles | Tracks the leaderboard better than clean validation |
 | Cloud training | Colab and Kaggle notebooks, multi-GPU queue, float16 for T4, result and weight exports | Colab (DINOv2 fold 1), laptop | Works, but Colab took about 3 h per fold vs about 75 min on the laptop |
 | GPU temperature guard | Pauses training at 82 °C, resumes at 72 °C | All laptop runs since R1 | GPU never above 84 °C; about 2× longer runs |
-| Not yet tested | 5-fold DINOv3 (prepared), calibration and per-class multipliers, pseudo-labelling, EVA-02 or ConvNeXt-V2 | | Planned in 10 |
+| Not yet tested | 5-fold DINOv3 (prepared), calibration and per-class multipliers, pseudo-labelling, ConvNeXt-V2 | | Planned in 10 |
 
 ## Submissions
 
@@ -212,6 +214,7 @@ The fold scores spread over 2.7 points, about the ±1.5-point noise expected fro
 | `lb1_b_4models_convnext3_dinov2/submission.csv` | 3 ConvNeXt + DINOv2 | 0.859 | 0.8410 |
 | `lb1_c_tiny384_small288_dinov2/submission.csv` | Tiny-384 + Small-288 + DINOv2 | 0.860 | 0.8424 |
 | `n2_dinov3_base_384_recipe_fold0/submission.csv` | DINOv3-Base 384 alone (no TTA) | 0.832 | 0.8253 |
+| `n3_eva02_base_336_recipe_fold0/submission.csv` | EVA-02-Base 336 alone (no TTA) | 0.846 | 0.8157 |
 | `lb1_d_5models_convnext3_dinov2_dinov3/submission.csv` | 3 ConvNeXt + DINOv2 + DINOv3 | 0.855 (test-like 0.861) | 0.8441 |
 | `lb2_a_convnext3_dinov2x5fold_w2_dinov3/submission.csv` | 3 ConvNeXt + DINOv2 5-fold mean (weight 2) + DINOv3 | 0.856* (test-like 0.863*) | **0.8483** |
 | `lb2_b_convnext3_dinov2x5fold_w2/submission.csv` | 3 ConvNeXt + DINOv2 5-fold mean (weight 2) | 0.854* (test-like 0.866*) | |

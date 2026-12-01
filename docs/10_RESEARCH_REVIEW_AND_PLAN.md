@@ -125,6 +125,7 @@ Share of errors also made by the other model, as a fraction of the smaller error
 | R2 | Done | 0.852 | 0.839 | 0.8321 |
 | N1 | Done | 0.840 | 0.833 | |
 | N2 | Done | 0.832 | 0.843 | 0.8253 |
+| N3 (EVA-02-Base 336) | Done (Colab) | 0.846 | 0.840 | 0.8157 |
 | 5-fold DINOv2 | Done (laptop folds 2-4, Colab fold 1) | OOF 0.854 | | |
 | 5-fold DINOv3 | Prepared (laptop queue or Colab notebook 03) | | | |
 

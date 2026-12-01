@@ -67,6 +67,7 @@ Evidence and alternatives: [docs/03_PREPROCESSING.md](docs/03_PREPROCESSING.md).
 | ConvNeXt Tiny-224 + Tiny-384 + Small-288 | 0.856 | 0.8371 |
 | DINOv2-Base 336 alone | 0.851 | 0.8321 |
 | DINOv3 ViT-B/16 384 alone | 0.832 | 0.8253 |
+| EVA-02-Base 336 alone | 0.846 | 0.8157 |
 | ConvNeXt Tiny-384 + Small-288 + DINOv2 | 0.860 | 0.8424 |
 | 3 ConvNeXt + DINOv2 + DINOv3 | 0.855 (test-like 0.861) | 0.8441 |
 | **3 ConvNeXt + DINOv2 5-fold mean (weight 2) + DINOv3** | 0.856 (test-like 0.863)* | **0.8483** |

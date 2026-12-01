@@ -88,6 +88,7 @@ The same numbers as a table:
 | DINOv3 ConvNeXt-Tiny 288 (N1) | 0.840 | 0.833 | |
 | DINOv2-Base 336 (R2) | **0.852** | 0.839 | 0.8321 |
 | DINOv3-Base 384 (N2) | 0.832 | 0.843 | 0.8253 |
+| EVA-02-Base 336 (N3) | 0.846 | 0.840 | 0.8157 |
 | DINOv2-Base 336, 5 folds | OOF 0.854 (2,999 images) | | |
 | Round-1 ensemble (5 models, equal weights) | 0.855 (test-like 0.861) | | 0.8441 |
 | **Best ensemble (DINOv2 as 5-fold mean, weight 2)** | 0.856* (test-like 0.863*) | | **0.8483** |

@@ -9,7 +9,7 @@ SPAGHETTI-1 is our team's solution to the AN2DL 2026/27 Kaggle challenge: classi
 | Best Kaggle public score | **0.8483**: 3 ConvNeXt + DINOv2 (mean of its 5 fold models, weight 2) + DINOv3, `results/submissions/lb2_a_convnext3_dinov2x5fold_w2_dinov3/` |
 | Best single model | DINOv2-Base 336: out-of-fold weighted F1 **0.854** over all 5 folds (fold 0: 0.851, Kaggle 0.8321) |
 | Most robust model | DINOv3 ViT-B/16 384 (validation 0.832, but only 0.7 points lower on Kaggle: 0.8253) |
-| Trained so far | 10 fold-0 runs (ConvNeXt, DINOv2, DINOv3) plus DINOv2 folds 1–4; weights in `spaghetti1_weights_v2.zip` and `spaghetti1_weights_laptop_dinov2_5fold.zip` (see 09) |
+| Trained so far | 10 fold-0 runs (ConvNeXt, DINOv2, DINOv3) plus DINOv2 folds 1–4; weights in `spaghetti1_weights_v2.zip` and `spaghetti1_weights_dinov2_5fold.zip` (all 5 DINOv2 folds, see 09) |
 | Next | 5-fold DINOv3 (laptop or Colab), then the final fold ensemble (see 10) |
 
 Lessons so far:

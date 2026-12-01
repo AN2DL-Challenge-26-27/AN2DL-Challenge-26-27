@@ -6,6 +6,7 @@ This is the team's Google Drive folder. Code and documentation are in the GitHub
 | --- | --- |
 | `spaghetti1_clean_v1.zip` | Cleaned dataset (3,995 training images, 14,736 test images, manifests and folds); used by the Colab notebooks |
 | `spaghetti1_weights_v2.zip` | All 10 trained laptop models (fold 0) with checksums and saved predictions; replaces `spaghetti1_weights_v1.zip` (6 models). Load with `python -m spaghetti1 fetch-weights --source <zip>` |
+| `spaghetti1_weights_dinov2_5fold.zip` | All 5 DINOv2-Base 336 fold models (`r2_dinov2_base_336_recipe_fold0`..`fold4`, out-of-fold weighted F1 0.854) with checksums and saved predictions, plus `fold_ensemble/` (5-fold mean test probabilities and submission). Load with `fetch-weights` like the v2 zip |
 | `submissions/` | Every submission file made so far, each with `submission.csv`, `ensemble_info.json` (models and validation score), and the members' probabilities (`.npy`) |
 | `colab_runs/` | Created by `notebooks/03_colab_training.ipynb` (5-fold training results) |
 

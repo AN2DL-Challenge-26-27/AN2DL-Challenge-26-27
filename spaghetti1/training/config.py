@@ -58,6 +58,8 @@ class TrainConfig:
     mixup_alpha: float = 0.0         # > 0: MixUp (no CutMix) with mixing weights from Beta(alpha, alpha)
     mixup_prob: float = 0.5          # share of batches that are mixed
     mixup_off_epochs: int = 5        # train the last N epochs without MixUp
+    pseudo_labels: str = ""          # CSV of soft test labels (id, path, p0..p9; experiments/make_pseudo_labels.py)
+    pseudo_ratio: float = 1.0        # pseudo-labelled images per real training image, drawn afresh each epoch
     # ---- data
     image_size: int = 224
     augment: bool = True

@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-01 16:21",
+  "base": "lb2_a_convnext3_dinov2x5fold_w2_dinov3",
+  "weights": {
+    "convnext_tiny_224": 1,
+    "convnext_tiny_384": 1,
+    "convnext_small_288": 1,
+    "dinov2_5fold": 2,
+    "dinov3_base_384": 1
+  },
+  "class_factors": [
+    1.284,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.162,
+    1.105,
+    1.0
+  ],
+  "lambda": 0.005,
+  "nested_cv_gain_points": 0.17,
+  "transfer_gain_points": 0.07,
+  "verdict": "positive but below the noise level (optional submission only)",
+  "test_predictions_changed": 161,
+  "predicted_class_counts": {
+    "0": 781,
+    "1": 1531,
+    "2": 2299,
+    "3": 1802,
+    "4": 340,
+    "5": 1649,
+    "6": 1241,
+    "7": 2377,
+    "8": 1191,
+    "9": 1525
+  }
+}

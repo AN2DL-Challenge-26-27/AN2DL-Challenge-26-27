@@ -13,13 +13,17 @@ or the raw Kaggle folder ``data/raw`` (then the repository's ``manifests/`` fold
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import ConcatDataset, DataLoader
 
+from ..config import NUM_CLASSES
 from .dataset import (
     MANIFEST_DIR,
     GalaxyDataset,
+    PseudoMixSampler,
+    SoftLabelDataset,
     balanced_sampler,
     class_weights,
     load_test_manifest,
@@ -27,6 +31,8 @@ from .dataset import (
     seed_worker,
     split_fold,
 )
+
+PSEUDO_COLUMNS = [f"p{c}" for c in range(NUM_CLASSES)]
 from .transforms import AugmentConfig, GalaxyTransform, PreprocessConfig
 
 
@@ -63,6 +69,9 @@ def build_dataloaders(
     num_workers: int = 2,
     cache_images: bool = False,
     seed: int = 42,
+    pseudo_frame: pd.DataFrame | None = None,
+    pseudo_ratio: float = 1.0,
+    label_smoothing: float = 0.0,
 ) -> GalaxyLoaders:
     """Build train/validation/test loaders for one CV fold.
 
@@ -70,6 +79,12 @@ def build_dataloaders(
     ``balance_power`` > 0 over-samples rare classes (1.0 = equal class frequency); with 0 the
     training loader simply shuffles and ``class_weights`` can be used in the loss instead.
     ``augment=None`` turns training augmentation off.
+
+    Soft pseudo-labelling (docs/10, Test 2): ``pseudo_frame`` holds test images (``path``) with
+    teacher probabilities ``p0..p9``. The training loader then yields probability vectors instead
+    of class indices: one-hot rows (smoothed by ``label_smoothing``) for the real images and the
+    teacher rows for the pseudo images. Each epoch uses all real images plus
+    ``pseudo_ratio x (number of real images)`` pseudo images drawn afresh.
     """
     data_dir = Path(data_dir)
     manifest_dir = manifest_dir_for(data_dir)
@@ -84,7 +99,18 @@ def build_dataloaders(
     common = {"batch_size": batch_size, "num_workers": num_workers, "worker_init_fn": seed_worker,
               "pin_memory": torch.cuda.is_available(), "persistent_workers": num_workers > 0}
     train_dataset = GalaxyDataset(train_frame, data_dir, train_transform, cache=cache_images)
-    if balance_power > 0:
+    if pseudo_frame is not None:
+        if balance_power > 0:
+            raise ValueError("pseudo-labelling cannot be combined with BALANCE_POWER > 0")
+        one_hot = np.eye(NUM_CLASSES, dtype=np.float32)[train_frame["label"].to_numpy()]
+        one_hot = one_hot * (1 - label_smoothing) + label_smoothing / NUM_CLASSES
+        teacher = pseudo_frame[PSEUDO_COLUMNS].to_numpy(np.float32)
+        teacher = teacher / teacher.sum(1, keepdims=True)
+        train_dataset = ConcatDataset([SoftLabelDataset(train_frame, data_dir, train_transform, one_hot),
+                                       SoftLabelDataset(pseudo_frame, data_dir, train_transform, teacher)])
+        sampler = PseudoMixSampler(len(train_frame), len(pseudo_frame), round(pseudo_ratio * len(train_frame)), seed)
+        train_loader = DataLoader(train_dataset, sampler=sampler, drop_last=True, **common)
+    elif balance_power > 0:
         sampler = balanced_sampler(train_frame["label"], balance_power, seed)
         train_loader = DataLoader(train_dataset, sampler=sampler, drop_last=True, **common)
     else:
@@ -99,5 +125,6 @@ def build_dataloaders(
         class_weights=class_weights(train_frame["label"]),
         config={"fold": fold, "batch_size": batch_size, "image_size": preprocess.image_size,
                 "label_policy": label_policy, "balance_power": balance_power, "preprocess": preprocess,
-                "augment": augment, "seed": seed, "manifest_dir": str(manifest_dir)},
+                "augment": augment, "seed": seed, "manifest_dir": str(manifest_dir),
+                "pseudo_images": 0 if pseudo_frame is None else len(pseudo_frame), "pseudo_ratio": pseudo_ratio},
     )

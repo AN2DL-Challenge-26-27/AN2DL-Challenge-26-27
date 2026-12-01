@@ -66,6 +66,7 @@ Settings are resolved in this order (later wins): `TrainConfig` defaults → `SP
 | `LABEL_SMOOTHING`, `CLASS_WEIGHT_POWER` | 0.1, 0.5 | Loss weights `(1/n_c)^power`; 0 = unweighted |
 | `LABEL_POLICY`, `BALANCE_POWER` | `original`, 0 | `original`, `drop_copies`, `as_given` (see 03); > 0 over-samples rare classes |
 | `MIXUP_ALPHA`, `MIXUP_PROB`, `MIXUP_OFF_EPOCHS` | 0, 0.5, 5 | MixUp (never CutMix); off in the last epochs |
+| `PSEUDO_LABELS`, `PSEUDO_RATIO` | empty, 1.0 | Soft pseudo-labelling (docs/10, Test 2): CSV of test images with teacher probabilities `p0..p9` (from `experiments/make_pseudo_labels.py`); each epoch adds `PSEUDO_RATIO` × (number of real images) pseudo images, drawn afresh |
 | `IMAGE_SIZE`, `AUGMENT`, `BACKGROUND_NORMALIZE`, `DENOISE` | 224, true, false, none | See 05 |
 | `NUM_WORKERS` | 4 | DataLoader workers (machine setting, best set in `.env`) |
 | `PRECISION` | `auto` | `auto` = bfloat16 if the GPU supports it, else float16 with gradient scaling (Kaggle T4/P100); or `bf16`, `fp16`, `fp32` |

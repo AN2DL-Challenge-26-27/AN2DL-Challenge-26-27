@@ -68,6 +68,19 @@ def soft_cross_entropy(logits: torch.Tensor, targets: torch.Tensor, weight: torc
     return -(targets * log_probs).sum(1).mean()
 
 
+def mixup_soft(images: torch.Tensor, targets: torch.Tensor, mixup) -> tuple[torch.Tensor, torch.Tensor]:
+    """MixUp for probability targets (pseudo-labelling), with the settings of a ``timm`` Mixup.
+
+    ``timm.data.Mixup`` expects class indices; this does the same batch-level mixing (pair each
+    image with the batch in reverse order, weight from Beta(alpha, alpha), applied to a share
+    ``mix_prob`` of the batches) on images and probability vectors.
+    """
+    if mixup.mixup_alpha <= 0 or np.random.rand() >= mixup.mix_prob:
+        return images, targets
+    lam = float(np.random.beta(mixup.mixup_alpha, mixup.mixup_alpha))
+    return lam * images + (1 - lam) * images.flip(0), lam * targets + (1 - lam) * targets.flip(0)
+
+
 def resolve_precision(precision: str, device: torch.device) -> torch.dtype | None:
     """Autocast dtype for ``precision`` (auto/bf16/fp16/fp32); None means full float32.
 
@@ -92,6 +105,9 @@ def train_one_epoch(model, loader: DataLoader, criterion, optimizer, device, *, 
     ``accumulation_steps`` > 1 sums gradients over several batches per optimizer step.
     ``ema`` (a ``timm.utils.ModelEmaV3``) is updated after every optimizer step.
     ``scaler`` (a ``torch.amp.GradScaler``) is required for float16 training.
+
+    If the loader yields probability vectors instead of class indices (soft pseudo-labelling),
+    the loss is the soft cross-entropy and accuracy is measured against the most likely class.
     """
     model.train()
     loss_sum, correct, seen = 0.0, 0, 0
@@ -101,7 +117,10 @@ def train_one_epoch(model, loader: DataLoader, criterion, optimizer, device, *, 
         images = images.to(device, non_blocking=True)
         labels = labels.to(device, non_blocking=True)
         targets = None
-        if mixup is not None:
+        if labels.ndim == 2:  # soft targets: probability rows
+            images, targets = mixup_soft(images, labels, mixup) if mixup is not None else (images, labels)
+            labels = labels.argmax(1)
+        elif mixup is not None:
             images, targets = mixup(images, labels)
         with torch.autocast(device_type=device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
             logits = model(images)

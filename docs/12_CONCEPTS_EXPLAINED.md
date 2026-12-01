@@ -253,11 +253,32 @@ Some validation images are wrong for *every* model, about 10%. Many look ambiguo
 
 ---
 
-## 10. Planned techniques
+## 10. Techniques being tested, and planned
 
-* **Pseudo-labelling.** Use the current best ensemble to label the 14,736 unlabelled test images, keep only the confident predictions, and add them to training. The test set contains most of the unique galaxies, so this could help a lot. It must be done carefully, because wrong pseudo-labels teach wrong things.
-* **Calibration (temperature scaling).** Some models are over-confident. Dividing their raw outputs by a fitted "temperature" makes the probabilities honest before averaging models.
-* **Per-class multipliers.** Slightly raise or lower each class's probability to directly maximise weighted F1, fitted on out-of-fold predictions so that it does not overfit.
+These are Test 1 and Test 2 in [10](10_RESEARCH_REVIEW_AND_PLAN.md) ("Round 3").
+
+### Per-class multipliers (Test 1)
+
+The model predicts the class with the highest probability. Multiplying each class's probability by a factor (for example 1.2 for a class the model tends to under-predict) moves the borders between classes without retraining. Weighted F1 can gain from this, because the borders between neighbouring classes (2/3, 5/6) decide many errors. The factors are found by trying values and keeping those that raise weighted F1.
+
+The risk is that ten freely chosen factors fit the quirks of the images they were tuned on. A small **penalty** keeps every factor at 1 unless it clearly helps.
+
+### Nested cross-validation
+
+How do we know a tuning step really helps? We tune it on four folds and measure it on the fifth, which the tuning never saw, and repeat this for every fold. The result is an honest score of "the model plus the tuning step". Measuring on the same images that were used for tuning would always look better than it really is. This is the same idea as validation itself, applied one level up.
+
+### Pseudo-labelling and soft labels (Test 2)
+
+The 14,736 test images have no labels, but they show real galaxies; most unique galaxies of the dataset are in the test set. **Pseudo-labelling** uses a strong model (the **teacher**) to label them, then trains a new model (the **student**) on the real training images plus these pseudo-labelled images.
+
+* **Soft labels.** Instead of one class per image, the student learns the teacher's probabilities, for example "80% class 2, 20% class 3". The teacher's doubt between similar classes is passed on rather than hidden.
+* **Sharpening.** Raising the probabilities to a power (temperature 0.5 squares them) and renormalising makes the targets more decisive, so the student does not simply learn to be unsure.
+* **Class-stratified selection.** Only the most confident 60% of the images *within each predicted class* are used. A single confidence threshold would remove mostly the hard classes and change the class mix.
+* **Leakage.** To validate the student on fold 0, the teacher must not have seen the fold-0 validation images. Otherwise their labels leak into the student through the teacher's predictions, and the validation score looks too good.
+
+### Calibration (planned)
+
+Some models are over-confident. Dividing their raw outputs by a fitted "temperature" makes the probabilities honest before averaging models.
 
 ---
 
@@ -289,7 +310,12 @@ Some validation images are wrong for *every* model, about 10%. Many look ambiguo
 | Overfitting | Memorising training images instead of learning general rules. |
 | Precision / recall | Share of predicted members that are correct / share of true members that are found. |
 | Pretrained model | A network already trained on a large dataset, used as a starting point. |
+| Nested cross-validation | Tuning an extra step on some folds and measuring it on a fold the tuning never saw. |
+| Per-class multiplier | A factor applied to one class's probability before choosing the top class. |
 | Pseudo-labelling | Using a model's confident predictions on unlabelled images as extra training labels. |
+| Sharpening | Making a probability vector more decisive (raise to a power, renormalise). |
+| Soft label | A training target given as class probabilities instead of a single class. |
+| Teacher / student | The model that makes pseudo-labels / the model trained on them. |
 | Robustness | How well predictions survive disturbed inputs (colour casts, noise, overlays). |
 | Seed | Starting value for random number generation; makes runs repeatable. |
 | Self-supervised learning | Pretraining on unlabelled images by solving tasks built from the images themselves. |

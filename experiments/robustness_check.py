@@ -26,11 +26,17 @@ CACHE = Path("outputs/robustness/fold0_probabilities.npz")
 SETTINGS = ("clean", "test-like", "heavy")
 RUNS = {"t224": ("e1_convnext_tiny_drop_copies_fold0", True), "t384": ("e2_convnext_tiny_384_fold0", True),
         "s288": ("e3_convnext_small_288_fold0", True), "dino2": ("r2_dinov2_base_336_recipe_fold0", False),
-        "dino3": ("n2_dinov3_base_384_recipe_fold0", False)}  # (run, TTA): the same choice as in the submissions
+        "dino3": ("n2_dinov3_base_384_recipe_fold0", False),  # (run, TTA): the same choice as in the submissions
+        "dino2pl": ("p1_dinov2_base_336_pseudo_fold0", False)}  # Test 2: DINOv2 + soft pseudo-labels
+# runs that have not been trained yet are skipped
+RUNS = {key: value for key, value in RUNS.items() if Path(f"outputs/runs/{value[0]}/best.pt").is_file()}
 
 
-def compute(val) -> dict:
-    """Predict the fold-0 validation images under each setting with every model (GPU)."""
+def compute(val, keys=None, cached: dict | None = None) -> dict:
+    """Predict the fold-0 validation images under each setting with the models in ``keys`` (GPU).
+
+    Models already in ``cached`` are kept, so adding one new run only predicts that run.
+    """
     import torch
     from torch.utils.data import DataLoader
 
@@ -43,8 +49,9 @@ def compute(val) -> dict:
     device, amp = torch.device("cuda"), torch.bfloat16
     still = dict(rotate=False, flip=False, scale_range=(1, 1), max_shift=0)
     augments = {"clean": None, "test-like": AugmentConfig(**still), "heavy": AugmentConfig(**still, p_artifact=1.0)}
-    probabilities = {}
-    for key, (run, tta) in RUNS.items():
+    probabilities = dict(cached or {})
+    for key in keys or list(RUNS):
+        run, tta = RUNS[key]
         model, config = load_run(f"outputs/runs/{run}", device)
         for setting, augment in augments.items():
             torch.manual_seed(0)  # the same corruptions for every model
@@ -65,7 +72,13 @@ def main() -> None:
     args = parser.parse_args()
     _, val = split_fold(load_train_manifest(), 0)
     y = val["label"].to_numpy()
-    P = dict(np.load(CACHE)) if CACHE.is_file() and not args.refresh else compute(val)
+    if CACHE.is_file() and not args.refresh:
+        P = dict(np.load(CACHE))
+        missing = [key for key in RUNS if f"clean/{key}" not in P]
+        if missing:  # a newly trained run: predict only that one and extend the cache
+            P = compute(val, missing, cached=P)
+    else:
+        P = compute(val)
 
     def score(setting: str, weights: dict) -> float:
         mix = sum(w * P[f"{setting}/{k}"] for k, w in weights.items() if w) / sum(weights.values())
@@ -86,6 +99,17 @@ def main() -> None:
         scores = [score(s, weights) for s in SETTINGS]
         label = "/".join(f"{w:g}" for w in weights.values())
         print(f"{label:38s} {scores[0]:.4f}  {scores[1]:.4f}   {scores[2]:.4f}  {np.mean(scores):.4f}")
+
+    if "dino2pl" in RUNS:  # Test 2: the pseudo-labelled DINOv2 against the plain one, alone and in lb2_a
+        print(f"\n{'Test 2 (pseudo-labels)':38s} clean  test-like  heavy   mean")
+        lb2a = {"t224": 1, "t384": 1, "s288": 1, "dino2": 2, "dino3": 1}
+        for label, weights in (("dino2 alone", {"dino2": 1}), ("dino2pl alone", {"dino2pl": 1}),
+                               ("lb2_a (dino2 x2)", lb2a),
+                               ("lb2_a with dino2pl instead of dino2", {**lb2a, "dino2": 0, "dino2pl": 2}),
+                               ("lb2_a + dino2pl x1", {**lb2a, "dino2pl": 1}),
+                               ("lb2_a + dino2pl x2", {**lb2a, "dino2pl": 2})):
+            scores = [score(s, weights) for s in SETTINGS]
+            print(f"{label:38s} {scores[0]:.4f}  {scores[1]:.4f}   {scores[2]:.4f}  {np.mean(scores):.4f}")
 
 
 if __name__ == "__main__":

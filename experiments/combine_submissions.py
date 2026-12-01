@@ -34,6 +34,7 @@ CONVNEXT = SUBMISSIONS / "ensemble_tiny224_tiny384_small288"  # 8-way TTA probab
 DINOV2 = SUBMISSIONS / "dinov2_base_336_notta"                 # no TTA (TTA lowered its score)
 DINOV3 = ROOT / "outputs" / "runs" / "n2_dinov3_base_384_recipe_fold0"  # no TTA
 DINOV2_5FOLD = ROOT / "outputs" / "summary" / "fold_ensemble_r2_dinov2_base_336_recipe"  # no TTA
+PSEUDO = ROOT / "outputs" / "runs" / "p1_dinov2_base_336_pseudo_fold0"  # Test 2, no TTA
 
 MEMBERS = {
     "convnext_tiny_224": (CONVNEXT / "val_probabilities_e1_convnext_tiny_drop_copies_fold0.npy",
@@ -49,6 +50,8 @@ MEMBERS = {
     # DINOv2, 5 folds (OOF weighted F1 0.8537): mean test probabilities of the fold models; fold-0 validation (proxy)
     "dinov2_5fold": (DINOV2 / "val_probabilities_r2_dinov2_base_336_recipe_fold0_notta.npy",
                      DINOV2_5FOLD / "test_probabilities.npy"),
+    # Test 2 (docs/10): DINOv2 fold 0 trained with soft pseudo-labels from the fold-0 lb2_a teacher (no TTA)
+    "dinov2_pseudo_fold0": (PSEUDO / "val_probabilities.npy", PSEUDO / "test_probabilities.npy"),
 }
 
 ENSEMBLES = {
@@ -65,6 +68,11 @@ ENSEMBLES = {
     "lb2_c_lb1d_with_dinov2x5fold": ["convnext_tiny_224", "convnext_tiny_384", "convnext_small_288",
                                      "dinov2_5fold", "dinov3_base_384"],
     "lb2_d_dinov2x5fold_alone": ["dinov2_5fold"],
+    # Test 2 (docs/10): pseudo-labelled DINOv2 fold 0. lb3_b is the direct A/B against lb1_a
+    # (plain DINOv2 fold 0 alone, Kaggle 0.8321); lb3_c adds it to the best ensemble lb2_a.
+    "lb3_b_dinov2_pseudo_fold0_alone": ["dinov2_pseudo_fold0"],
+    "lb3_c_lb2a_plus_dinov2_pseudo": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
+                                      "dinov2_5fold": 2, "dinov3_base_384": 1, "dinov2_pseudo_fold0": 1},
 }
 
 
@@ -82,12 +90,18 @@ def main() -> None:
     labels = validation_labels()
     ids = pd.read_csv(ROOT / "manifests" / "test_manifest.csv")["id"]
     reference = pd.read_csv(ROOT / "data" / "raw" / "sample_submission.csv")["id"]
-    loaded = {name: (np.load(val), np.load(test)) for name, (val, test) in MEMBERS.items()}
+    # members whose files do not exist yet (runs still to be trained) are skipped, with their ensembles
+    loaded = {name: (np.load(val), np.load(test)) for name, (val, test) in MEMBERS.items()
+              if val.is_file() and test.is_file()}
+    for name in MEMBERS.keys() - loaded.keys():
+        print(f"member {name:20s} not available yet (skipped)")
     for name, (val, test) in loaded.items():
         print(f"member {name:20s} validation wF1 {f1_score(labels, val.argmax(1), average='weighted'):.4f}")
 
     for name, members in ENSEMBLES.items():
         weights = members if isinstance(members, dict) else dict.fromkeys(members, 1.0)
+        if not weights.keys() <= loaded.keys():
+            continue
         total = sum(weights.values())
         val = sum(w * loaded[m][0] for m, w in weights.items()) / total
         test = sum(w * loaded[m][1] for m, w in weights.items()) / total

@@ -85,6 +85,51 @@ class GalaxyDataset(Dataset):
         return self.transform(pixels), self.labels[index]
 
 
+class SoftLabelDataset(Dataset):
+    """Yields (image tensor, probability vector): used for soft pseudo-labelling (docs/10, Test 2).
+
+    ``targets`` has one row of ``NUM_CLASSES`` probabilities per row of ``frame``. Real training
+    images get one-hot rows (see ``loaders.build_dataloaders``); pseudo-labelled test images get
+    the teacher's sharpened probabilities.
+    """
+
+    def __init__(self, frame: pd.DataFrame, data_dir: Path, transform, targets: np.ndarray):
+        if targets.shape != (len(frame), NUM_CLASSES):
+            raise ValueError(f"targets must have shape ({len(frame)}, {NUM_CLASSES}), got {targets.shape}")
+        self.paths = [Path(data_dir) / path for path in frame["path"]]
+        self.targets = torch.as_tensor(targets, dtype=torch.float32)
+        self.transform = transform
+
+    def __len__(self) -> int:
+        return len(self.paths)
+
+    def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
+        return self.transform(read_rgb_png(self.paths[index])), self.targets[index]
+
+
+class PseudoMixSampler(torch.utils.data.Sampler):
+    """Every epoch: all real images plus a fresh random draw of pseudo-labelled ones, shuffled.
+
+    Indices ``0..n_real-1`` are the real images, ``n_real..n_real+n_pseudo-1`` the pseudo-labelled
+    test images. ``per_epoch`` pseudo images are drawn without replacement each epoch, so the
+    epoch length (and the learning-rate schedule) stays fixed while all pseudo images are seen
+    over the run. A resumed run restarts the generator, so it draws different subsets than an
+    uninterrupted run would; this does not bias training.
+    """
+
+    def __init__(self, n_real: int, n_pseudo: int, per_epoch: int, seed: int = 42):
+        self.n_real, self.n_pseudo, self.per_epoch = n_real, n_pseudo, min(per_epoch, n_pseudo)
+        self.generator = torch.Generator().manual_seed(seed)
+
+    def __len__(self) -> int:
+        return self.n_real + self.per_epoch
+
+    def __iter__(self):
+        pseudo = self.n_real + torch.randperm(self.n_pseudo, generator=self.generator)[:self.per_epoch]
+        order = torch.cat([torch.arange(self.n_real), pseudo])
+        yield from order[torch.randperm(len(order), generator=self.generator)].tolist()
+
+
 def class_weights(labels, power: float = 0.5) -> torch.Tensor:
     """Inverse-frequency class weights ``(N / (C * n_c)) ** power``; power 0.5 is a softened version."""
     counts = np.bincount(np.asarray(labels), minlength=NUM_CLASSES).astype(float)

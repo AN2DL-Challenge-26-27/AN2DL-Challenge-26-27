@@ -10,7 +10,7 @@ SPAGHETTI-1 is our team's solution to the AN2DL 2026/27 Kaggle challenge: classi
 | Best single model | DINOv2-Base 336: out-of-fold weighted F1 **0.854** over all 5 folds (fold 0: 0.851, Kaggle 0.8321) |
 | Most robust model | DINOv3 ViT-B/16 384 (validation 0.832, but only 0.7 points lower on Kaggle: 0.8253) |
 | Trained so far | 10 fold-0 runs (ConvNeXt, DINOv2, DINOv3) plus DINOv2 folds 1–4; weights in `spaghetti1_weights_v2.zip` and `spaghetti1_weights_dinov2_5fold.zip` (all 5 DINOv2 folds, see 09) |
-| Next | 5-fold DINOv3 (laptop or Colab), then the final fold ensemble (see 10) |
+| Next | Round 3 (see 10): Test 1, per-class multipliers, done and dropped (Kaggle 0.8475 vs 0.8483); Test 2, soft pseudo-labelling of the test images (P1, ready to train). 5-fold DINOv3 is paused |
 
 Lessons so far:
 
@@ -53,7 +53,8 @@ If you only want to train a model, read 00, 03 (summary table only), and 06, the
 │   └── preprocessing_summary.json
 ├── results/                    # lightweight results of every run + submission files (tracked in git)
 ├── configs/                    # experiment config files (.env format) and shared recipes
-├── experiments/                # gpu_guard.py, kaggle_queue.py, combine_submissions.py, robustness_check.py, research_round1.ps1
+├── experiments/                # gpu_guard.py, kaggle_queue.py, combine_submissions.py, robustness_check.py,
+│                               # class_multipliers.py, make_pseudo_labels.py, research_round1.ps1
 ├── notebooks/
 │   ├── 01_load_preprocessed_data.ipynb   # Colab: load the cleaned data, build DataLoaders
 │   ├── 02_kaggle_training.ipynb          # Kaggle (2 × T4): train config lists, export results

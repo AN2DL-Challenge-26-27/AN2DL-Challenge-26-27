@@ -126,7 +126,9 @@ Share of errors also made by the other model, as a fraction of the smaller error
 | N1 | Done | 0.840 | 0.833 | |
 | N2 | Done | 0.832 | 0.843 | 0.8253 |
 | 5-fold DINOv2 | Done (laptop folds 2-4, Colab fold 1) | OOF 0.854 | | |
-| 5-fold DINOv3 | Prepared (laptop queue or Colab notebook 03) | | | |
+| 5-fold DINOv3 | Paused (2026-12-01; fold 1 stopped after 2 epochs, configs ready) | | | |
+| Test 1: per-class multipliers | Done, dropped: +0.17 points in nested CV, below the noise level | | | `lb3_a` 0.8475 (vs 0.8483) |
+| Test 2: P1 (DINOv2 + soft pseudo-labels) | Prepared and smoke-tested | | | |
 
 **Best Kaggle score: 0.8483** (`lb2_a_convnext3_dinov2x5fold_w2_dinov3`, see "Leaderboard round 2" at the end).
 
@@ -220,4 +222,55 @@ The differences are within the noise of 599 images, but two signals agree: DINOv
 * **Fold averaging pays off.** Each fold model agrees with the 5-fold mean on only 94-95% of test images; averaging removes this model-to-model noise.
 * The weight choice by clean + test-like + heavy validation worked again.
 * Next: **5-fold DINOv3** (`r2`-style queue with the `n2_*_fold1..4` configs), then the same weight check with both fold sets.
+
+## Round 3 (2026-12-01): post-processing and pseudo-labels
+
+The 5-fold DINOv3 run is paused. Two cheaper questions come first: can the existing predictions be improved without training (Test 1), and does unlabelled test data help (Test 2)? Both are measured without leakage, and the success criteria were fixed before the results were seen.
+
+### Test 1: per-class multipliers (no GPU)
+
+`experiments/class_multipliers.py` (concept: [12](12_CONCEPTS_EXPLAINED.md), section 10). One factor per class multiplies the probabilities before the top class is chosen. The factors are fitted by coordinate ascent on a grid of 0.55-1.82, with an L1 penalty `lambda` that keeps them at 1 unless they help.
+
+* **Nested CV** on the DINOv2 out-of-fold predictions (2,999 images): fit on four folds, score the fifth.
+* **Transfer**: factors fitted on DINOv2 folds 1-4 only, applied to the fold-0 ensemble `lb2_a` on clean, test-like and heavy validation.
+* **Success criterion** (fixed in advance): at least +0.5 points in nested CV and a positive transfer, with `lambda = 0.005` chosen beforehand.
+
+| lambda | Nested CV OOF wF1 (base 0.8537) | Per-fold gain (points) | Transfer to `lb2_a`: clean / test-like / heavy | Mean transfer gain |
+| ---: | ---: | --- | --- | ---: |
+| 0 | 0.8539 (+0.02) | +0.26 −0.36 −0.32 +0.46 +0.09 | 0.8560→0.8572 / 0.8630→0.8625 / 0.8484→0.8424 | −0.17 |
+| 0.002 | 0.8548 (+0.12) | +0.08 −0.06 +0.22 +0.44 −0.09 | 0.8560→0.8583 / 0.8630→0.8636 / 0.8484→0.8427 | −0.09 |
+| **0.005** | **0.8554 (+0.17)** | +0.23 +0.15 +0.13 +0.44 −0.09 | 0.8560→0.8566 / 0.8630→0.8616 / 0.8484→0.8512 | +0.07 |
+| 0.01 | 0.8531 (−0.06) | +0.00 −0.14 +0.00 +0.00 −0.15 | unchanged (all factors 1) | 0.00 |
+
+**Verdict: no meaningful gain.** The best setting adds +0.17 points, a third of the criterion and well inside the noise of ±1.5 points per fold. Without a penalty the factors overfit: some folds get worse, and heavy-corruption validation drops by 0.6 points. The factors fitted on all five folds raise classes 0 (×1.28), 7 (×1.16) and 8 (×1.11); class 0 is the weakest class (F1 about 0.4-0.5). They change 161 of 14,736 `lb2_a` test predictions (1.1%).
+
+`outputs/submissions/lb3_a_lb2a_class_multipliers/` was submitted as a leaderboard check. **Kaggle public: 0.8475**, against 0.8483 for `lb2_a` without factors (−0.08 points). The leaderboard confirms the validation verdict, so per-class multipliers are dropped. The full numbers are in `outputs/class_multipliers/report.json`.
+
+### Test 2: soft pseudo-labelling (one GPU run)
+
+**Teacher.** The fold-0 version of `lb2_a`: 3 ConvNeXt (TTA, weight 1), DINOv2 fold 0 (weight 2), DINOv3 fold 0 (weight 1). All five were trained without the fold-0 validation images, so the student's fold-0 score is free of leakage. The 5-fold DINOv2 mean is a stronger teacher, but four of its models saw those images.
+
+**Pseudo-labels** (`experiments/make_pseudo_labels.py` → `outputs/pseudo/fold0_teacher_lb2a.csv`):
+
+* the 2 blank test frames are left out;
+* within each predicted class, the 60% most confident images are kept: 8,841 of 14,736 (class counts 436 / 931 / 1,388 / 1,093 / 214 / 1,015 / 765 / 1,372 / 714 / 913);
+* sharpening with temperature 0.5 raises the mean teacher confidence from 0.905 to 0.99.
+
+The same rule applied to the fold-0 validation images keeps 361 of 599. **94.5%** of the kept labels are correct, against 72.7% of the dropped ones, so the selection removes most of the teacher's errors.
+
+**Student** (`configs/experiments/p1_dinov2_base_336_pseudo_fold0.env`): the R2 recipe on fold 0, unchanged except for `PSEUDO_LABELS`. Every epoch uses the 2,400 real training images plus 2,400 pseudo images drawn afresh (`PSEUDO_RATIO=1.0`). The training loader then yields probability vectors: one-hot rows for the real images, teacher rows for the pseudo images. MixUp mixes both (`engine.mixup_soft`). Epochs are twice as long, so expect about 2.5 h on the laptop with the guard. It also writes test probabilities.
+
+**Success criterion** (fixed in advance): at least +1 point over R2 fold 0 (clean 0.8518) on both clean and test-like validation (`experiments/robustness_check.py`, which now adds the run as `dino2pl`). If it succeeds, the next step is pseudo-labelled DINOv2 on all 5 folds. For folds 1-4 there is no fully leakage-free teacher, because the ConvNeXt fold-0 models saw those folds; that only makes those validation scores slightly optimistic.
+
+**Submissions after the run** (`experiments/combine_submissions.py`):
+
+* `lb3_b_dinov2_pseudo_fold0_alone`: the direct A/B test against `lb1_a` (plain DINOv2 fold 0, Kaggle 0.8321);
+* `lb3_c_lb2a_plus_dinov2_pseudo`: `lb2_a` plus the student at weight 1.
+
+```powershell
+& $py -u experiments\gpu_guard.py --idle-exit 1800        # in the background
+& $py -m spaghetti1 train --config configs\experiments\p1_dinov2_base_336_pseudo_fold0.env --data-dir data\raw
+$env:PYTHONPATH = "."; & $py experiments\robustness_check.py   # predicts only the new run (~3 min)
+& $py experiments\combine_submissions.py
+```
 

@@ -146,10 +146,13 @@ def run_experiment(run: TrainConfig, data_dir: Path, sources: dict | None = None
 
     preprocess = PreprocessConfig(image_size=run.image_size, denoise=run.denoise,
                                   background_normalize=run.background_normalize)
+    # soft pseudo-labels (docs/10, Test 2): the CSV path is relative to the project folder
+    pseudo_frame = pd.read_csv(PROJECT_DIR / run.pseudo_labels) if run.pseudo_labels else None
     loaders = build_dataloaders(
         data_dir, fold=run.fold, batch_size=run.batch_size, image_size=run.image_size,
         label_policy=run.label_policy, balance_power=run.balance_power, preprocess=preprocess,
         augment=AugmentConfig() if run.augment else None, num_workers=run.num_workers, seed=run.seed,
+        pseudo_frame=pseudo_frame, pseudo_ratio=run.pseudo_ratio, label_smoothing=run.label_smoothing,
     )
     if run.limit_batches > 0:  # smoke test: a few batches per epoch only
         loaders.train = LimitedLoader(loaders.train, run.limit_batches)
@@ -161,6 +164,10 @@ def run_experiment(run: TrainConfig, data_dir: Path, sources: dict | None = None
           + f" | {run.image_size} px | fold {run.fold} | precision {amp_dtype or 'float32'}", flush=True)
     print(f"[{run.run_name}] train {len(loaders.train_frame):,} | validation {len(loaders.validation_frame):,} "
           f"| device {device} | amp {amp_dtype}", flush=True)
+    if pseudo_frame is not None:
+        print(f"[{run.run_name}] pseudo-labels {run.pseudo_labels}: {len(pseudo_frame):,} test images, "
+              f"{min(round(run.pseudo_ratio * len(loaders.train_frame)), len(pseudo_frame)):,} drawn per epoch",
+              flush=True)
 
     model = create_model(run.model, run.drop_path_rate, image_size=run.image_size).to(device)
     if run.grad_checkpointing:

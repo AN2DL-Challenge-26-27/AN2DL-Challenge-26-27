@@ -4,8 +4,9 @@ Run from the repository root (no GPU, a few seconds):
 
     python experiments/make_pseudo_labels.py
 
-Writes ``outputs/pseudo/fold0_teacher_lb2a.csv`` (columns ``id, path, predicted, confidence,
-p0..p9``), which ``configs/experiments/p1_dinov2_base_336_pseudo_fold0.env`` trains on.
+Writes ``results/pseudo/fold0_teacher_lb2a.csv`` (columns ``id, path, predicted, confidence,
+p0..p9``; tracked in git so that Colab has it), which the ``p1_dinov2_base_336_pseudo_fold<k>``
+configs train on. (The first fold-0 run read an identical copy from ``outputs/pseudo/``.)
 
 Teacher. The fold-0 version of the best ensemble ``lb2_a``: ConvNeXt-Tiny-224, Tiny-384 and
 Small-288 (8-way TTA, weight 1 each), DINOv2 fold 0 (weight 2) and DINOv3 fold 0 (weight 1).
@@ -45,7 +46,7 @@ TEACHER = {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288":
            "dinov2_base_336": 2, "dinov3_base_384": 1}  # fold-0 models only (see docstring)
 KEEP = 0.6           # share of the most confident images kept per predicted class
 TEMPERATURE = 0.5    # sharpening: p ** (1 / T), renormalised
-OUTPUT = ROOT / "outputs" / "pseudo" / "fold0_teacher_lb2a.csv"
+OUTPUT = ROOT / "results" / "pseudo" / "fold0_teacher_lb2a.csv"  # tracked in git (0.9 MB), so Colab has it
 
 
 def mix(index: int) -> np.ndarray:

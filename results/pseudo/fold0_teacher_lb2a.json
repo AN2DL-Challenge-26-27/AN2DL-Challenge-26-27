@@ -1,0 +1,29 @@
+{
+  "teacher": {
+    "convnext_tiny_224": 1,
+    "convnext_tiny_384": 1,
+    "convnext_small_288": 1,
+    "dinov2_base_336": 2,
+    "dinov3_base_384": 1
+  },
+  "keep": 0.6,
+  "temperature": 0.5,
+  "images": 8841,
+  "of_test_images": 14736,
+  "blank_left_out": 2,
+  "per_class": {
+    "0": 436,
+    "1": 931,
+    "2": 1388,
+    "3": 1093,
+    "4": 214,
+    "5": 1015,
+    "6": 765,
+    "7": 1372,
+    "8": 714,
+    "9": 913
+  },
+  "mean_confidence": 0.905,
+  "mean_sharpened_max": 0.99,
+  "val_kept_accuracy": 0.945
+}

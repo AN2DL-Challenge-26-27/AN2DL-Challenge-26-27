@@ -128,9 +128,10 @@ Share of errors also made by the other model, as a fraction of the smaller error
 | 5-fold DINOv2 | Done (laptop folds 2-4, Colab fold 1) | OOF 0.854 | | |
 | 5-fold DINOv3 | Paused (2026-12-01; fold 1 stopped after 2 epochs, configs ready) | | | |
 | Test 1: per-class multipliers | Done, dropped: +0.17 points in nested CV, below the noise level | | | `lb3_a` 0.8475 (vs 0.8483) |
-| Test 2: P1 (DINOv2 + soft pseudo-labels) | Prepared and smoke-tested | | | |
+| Test 2: P1 (DINOv2 + soft pseudo-labels) | Done: clean +0.5, test-like +1.3 points over R2 | 0.856 | 0.853 | 0.8409 (R2: 0.8321) |
+| 5-fold P1 | Prepared (folds 1-4) | | | |
 
-**Best Kaggle score: 0.8483** (`lb2_a_convnext3_dinov2x5fold_w2_dinov3`, see "Leaderboard round 2" at the end).
+**Best Kaggle score: 0.8494** (`lb3_c_lb2a_plus_dinov2_pseudo`: `lb2_a` + the pseudo-labelled DINOv2, see "Round 3" at the end).
 
 ## Leaderboard round 1 (2026-11-27)
 
@@ -273,4 +274,43 @@ The same rule applied to the fold-0 validation images keeps 361 of 599. **94.5%*
 $env:PYTHONPATH = "."; & $py experiments\robustness_check.py   # predicts only the new run (~3 min)
 & $py experiments\combine_submissions.py
 ```
+
+#### Test 2 results (2026-12-01, laptop, 132 min with the guard)
+
+P1 peaked at epoch 20, with clean validation weighted F1 **0.8564** (TTA 0.8528). It led R2 at every early epoch: 0.596 vs 0.419 after epoch 1, 0.829 vs 0.797 after epoch 4. Per-class F1: 0:0.53, 1:0.90, 2:0.93, 3:0.95, 4:0.82, 5:0.87, 6:0.80, 7:0.72, 8:0.93, 9:0.94.
+
+Fold-0 validation, no TTA (`experiments/robustness_check.py`, full output in `outputs/robustness/round3_report.txt`):
+
+| Model / ensemble | Clean | Test-like | Heavy | Mean |
+| --- | ---: | ---: | ---: | ---: |
+| R2: DINOv2 fold 0 alone | 0.8514 | 0.8419 | 0.8249 | 0.8394 |
+| **P1: DINOv2 + pseudo-labels, alone** | **0.8561** (+0.47) | **0.8548** (+1.29) | 0.8244 (−0.05) | **0.8451** |
+| `lb2_a` (DINOv2 weight 2) | 0.8560 | 0.8630 | 0.8484 | 0.8558 |
+| `lb2_a` with P1 instead of DINOv2 | 0.8558 | 0.8614 | 0.8467 | 0.8546 |
+| `lb2_a` + P1 (weight 1) = `lb3_c` | 0.8489 | 0.8628 | 0.8433 | 0.8517 |
+| `lb2_a` + P1 (weight 2) | 0.8506 | 0.8596 | 0.8429 | 0.8511 |
+
+**Verdict: partly met.**
+
+* **As a single model, P1 is clearly better under test-like conditions.** Test-like validation rises by +1.3 points, which passes the criterion. Clean validation rises by only +0.5 points, which misses it. Test-like validation has tracked the leaderboard better than clean validation (see "DINOv3 on the leaderboard"), so the single-model gain is probably real.
+* **In the ensemble, P1 adds nothing.** The student learned from the very ensemble it would join, so it brings little new information. Its main gain, robustness, is already provided by ConvNeXt and DINOv3. Every combination scores at or below `lb2_a` on all three settings.
+
+**Kaggle public:**
+
+| File | Members | Kaggle | Compared with |
+| --- | --- | ---: | --- |
+| `lb3_b_dinov2_pseudo_fold0_alone` | P1 alone | **0.8409** | `lb1_a` (R2 alone) 0.8321: **+0.88** |
+| `lb3_c_lb2a_plus_dinov2_pseudo` | `lb2_a` + P1 (weight 1) | **0.8494 (new best)** | `lb2_a` 0.8483: +0.11 |
+
+**Lessons:**
+
+* **Pseudo-labelling works on the leaderboard.** The single model gains +0.88 points. That is close to its test-like gain (+1.3) and much larger than its clean gain (+0.5). The gap between validation and leaderboard also shrinks: 1.5 points for P1, against 1.9 for R2. Test-like validation was the better guide once more.
+* **Even the ensemble improves slightly**, although clean validation predicted a loss (0.8489 vs 0.8560). Test-like validation predicted no change (0.8628 vs 0.8630), which is closer. The gain is small, inside the noise of the public leaderboard.
+
+**Next: P1 on all 5 folds** (`configs/experiments/p1_dinov2_base_336_pseudo_fold1..4.env`).
+
+* All folds use the same pseudo-labels, so the five models differ only in their real training data, as R2 did. Fold averaging gave R2's largest single gain on the leaderboard (+0.42).
+* The teacher (fold-0 models) was trained on folds 1-4. The validation scores of P1 folds 1-4 are therefore slightly optimistic. This does not affect the test predictions.
+* The 5-fold P1 mean then replaces the 5-fold R2 mean, or joins it, in `lb2_a`.
+* The pseudo-labels are in git (`results/pseudo/fold0_teacher_lb2a.csv`), so Colab can use them after cloning the repository.
 

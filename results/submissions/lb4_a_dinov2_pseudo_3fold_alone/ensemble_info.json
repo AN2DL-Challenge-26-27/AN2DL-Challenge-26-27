@@ -1,0 +1,29 @@
+{
+  "created": "2026-12-01 23:47",
+  "members": [
+    "dinov2_pseudo_folds"
+  ],
+  "weights": {
+    "dinov2_pseudo_folds": 1.0
+  },
+  "member_files": {
+    "dinov2_pseudo_folds": [
+      "outputs\\runs\\p1_dinov2_base_336_pseudo_fold0\\val_probabilities.npy",
+      "outputs\\summary\\fold_ensemble_p1_dinov2_base_336_pseudo\\test_probabilities.npy"
+    ]
+  },
+  "validation_weighted_f1_ensemble": 0.8564,
+  "test_rows": 14736,
+  "predicted_class_counts": {
+    "0": 735,
+    "1": 1518,
+    "2": 2289,
+    "3": 1788,
+    "4": 347,
+    "5": 1698,
+    "6": 1248,
+    "7": 2428,
+    "8": 1147,
+    "9": 1538
+  }
+}

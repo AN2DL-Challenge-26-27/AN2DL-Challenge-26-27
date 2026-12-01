@@ -6,11 +6,11 @@ SPAGHETTI-1 is our team's solution to the AN2DL 2026/27 Kaggle challenge: classi
 
 | | |
 | --- | --- |
-| Best Kaggle public score | **0.8494**: `lb2_a` (3 ConvNeXt + DINOv2 5-fold mean ×2 + DINOv3) plus DINOv2 trained with pseudo-labels, `results/submissions/lb3_c_lb2a_plus_dinov2_pseudo/` |
+| Best Kaggle public score | **0.8498**: `lb2_a` (3 ConvNeXt + DINOv2 5-fold mean ×2 + DINOv3) plus DINOv2 trained with pseudo-labels (mean of folds 0–2), `results/submissions/lb4_b_lb2a_plus_dinov2_pseudo_3fold/` |
 | Best single model | DINOv2-Base 336: out-of-fold weighted F1 **0.854** over all 5 folds (fold 0: 0.851, Kaggle 0.8321) |
 | Most robust model | DINOv3 ViT-B/16 384 (validation 0.832, but only 0.7 points lower on Kaggle: 0.8253) |
 | Trained so far | 10 fold-0 runs (ConvNeXt, DINOv2, DINOv3) plus DINOv2 folds 1–4; weights in `spaghetti1_weights_v2.zip` and `spaghetti1_weights_dinov2_5fold.zip` (all 5 DINOv2 folds, see 09) |
-| Next | Round 3 (see 10): Test 1, per-class multipliers, done and dropped (Kaggle 0.8475 vs 0.8483); Test 2, soft pseudo-labelling of the test images (P1), done: single model +0.88 on Kaggle (0.8409), new best ensemble 0.8494. Next: P1 on folds 1–4. 5-fold DINOv3 is paused |
+| Next | Round 3 (see 10): Test 1, per-class multipliers, done and dropped (Kaggle 0.8475 vs 0.8483); Test 2, soft pseudo-labelling of the test images (P1), done: single model +0.88 on Kaggle (0.8409). P1 folds 0–2 are done (laptop), and the ensemble with their mean is the new best, 0.8498. Next: folds 3–4 on Colab, then the 5-fold ensemble. 5-fold DINOv3 is paused |
 
 Lessons so far:
 

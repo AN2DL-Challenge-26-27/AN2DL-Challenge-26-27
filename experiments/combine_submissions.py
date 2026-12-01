@@ -35,6 +35,7 @@ DINOV2 = SUBMISSIONS / "dinov2_base_336_notta"                 # no TTA (TTA low
 DINOV3 = ROOT / "outputs" / "runs" / "n2_dinov3_base_384_recipe_fold0"  # no TTA
 DINOV2_5FOLD = ROOT / "outputs" / "summary" / "fold_ensemble_r2_dinov2_base_336_recipe"  # no TTA
 PSEUDO = ROOT / "outputs" / "runs" / "p1_dinov2_base_336_pseudo_fold0"  # Test 2, no TTA
+PSEUDO_FOLDS = ROOT / "outputs" / "summary" / "fold_ensemble_p1_dinov2_base_336_pseudo"  # mean of the P1 folds trained so far
 
 MEMBERS = {
     "convnext_tiny_224": (CONVNEXT / "val_probabilities_e1_convnext_tiny_drop_copies_fold0.npy",
@@ -52,6 +53,8 @@ MEMBERS = {
                      DINOV2_5FOLD / "test_probabilities.npy"),
     # Test 2 (docs/10): DINOv2 fold 0 trained with soft pseudo-labels from the fold-0 lb2_a teacher (no TTA)
     "dinov2_pseudo_fold0": (PSEUDO / "val_probabilities.npy", PSEUDO / "test_probabilities.npy"),
+    # P1 fold mean (folds 0-2 as of 2026-12-01, written by kaggle_queue.py); fold-0 validation (proxy, as for dinov2_5fold)
+    "dinov2_pseudo_folds": (PSEUDO / "val_probabilities.npy", PSEUDO_FOLDS / "test_probabilities.npy"),
 }
 
 ENSEMBLES = {
@@ -73,6 +76,11 @@ ENSEMBLES = {
     "lb3_b_dinov2_pseudo_fold0_alone": ["dinov2_pseudo_fold0"],
     "lb3_c_lb2a_plus_dinov2_pseudo": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
                                       "dinov2_5fold": 2, "dinov3_base_384": 1, "dinov2_pseudo_fold0": 1},
+    # P1 averaged over folds 0-2 (folds 3-4 still training): alone (vs lb3_b 0.8409) and in place of the
+    # single P1 model in lb3_c (vs 0.8494). Validation is the fold-0 proxy, so it equals lb3_b / lb3_c.
+    "lb4_a_dinov2_pseudo_3fold_alone": ["dinov2_pseudo_folds"],
+    "lb4_b_lb2a_plus_dinov2_pseudo_3fold": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
+                                            "dinov2_5fold": 2, "dinov3_base_384": 1, "dinov2_pseudo_folds": 1},
 }
 
 

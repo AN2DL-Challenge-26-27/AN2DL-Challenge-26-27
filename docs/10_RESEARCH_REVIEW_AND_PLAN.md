@@ -129,9 +129,9 @@ Share of errors also made by the other model, as a fraction of the smaller error
 | 5-fold DINOv3 | Paused (2026-12-01; fold 1 stopped after 2 epochs, configs ready) | | | |
 | Test 1: per-class multipliers | Done, dropped: +0.17 points in nested CV, below the noise level | | | `lb3_a` 0.8475 (vs 0.8483) |
 | Test 2: P1 (DINOv2 + soft pseudo-labels) | Done: clean +0.5, test-like +1.3 points over R2 | 0.856 | 0.853 | 0.8409 (R2: 0.8321) |
-| 5-fold P1 | Prepared (folds 1-4) | | | |
+| 5-fold P1 | Folds 0-2 done (laptop), folds 3-4 on Colab; OOF folds 0-2 0.861 | | | `lb4_b` 0.8498 (3-fold, in ensemble) |
 
-**Best Kaggle score: 0.8494** (`lb3_c_lb2a_plus_dinov2_pseudo`: `lb2_a` + the pseudo-labelled DINOv2, see "Round 3" at the end).
+**Best Kaggle score: 0.8498** (`lb4_b_lb2a_plus_dinov2_pseudo_3fold`: `lb2_a` + the pseudo-labelled DINOv2 averaged over folds 0-2, see "Round 3" at the end).
 
 ## Leaderboard round 1 (2026-11-27)
 
@@ -313,4 +313,13 @@ Fold-0 validation, no TTA (`experiments/robustness_check.py`, full output in `ou
 * The teacher (fold-0 models) was trained on folds 1-4. The validation scores of P1 folds 1-4 are therefore slightly optimistic. This does not affect the test predictions.
 * The 5-fold P1 mean then replaces the 5-fold R2 mean, or joins it, in `lb2_a`.
 * The pseudo-labels are in git (`results/pseudo/fold0_teacher_lb2a.csv`), so Colab can use them after cloning the repository.
+
+**P1 folds 1-2 (laptop, 2026-12-01):** fold 1 scored 0.8658 (R2: 0.8383) and fold 2 scored 0.8598 (R2: 0.8627). Both are slightly optimistic, because the teacher saw these folds. Over folds 0-2 the out-of-fold weighted F1 is 0.8608 on 1,799 images. Folds 3-4 are training on Colab.
+
+**Interim submissions from the 3-fold mean** (`dinov2_pseudo_folds` in `combine_submissions.py`). There is no new validation score: the fold-0 model is the stand-in, as for `dinov2_5fold`.
+
+* `lb4_a_dinov2_pseudo_3fold_alone`: the mean of P1 folds 0-2. It changes 511 test predictions of `lb3_b` (0.8409).
+* `lb4_b_lb2a_plus_dinov2_pseudo_3fold`: `lb3_c` with the 3-fold mean in place of the single P1 model. It changes 100 predictions of `lb3_c` (0.8494) and 193 of `lb2_a`. **Kaggle public: 0.8498 (new best).**
+
+Averaging P1 over three folds adds +0.04 on top of `lb3_c`. Each step of round 3 has gained a little on the leaderboard (0.8483 → 0.8494 → 0.8498), but these gains are within the noise of the public leaderboard. The 5-fold P1 mean (after Colab folds 3-4) is the planned final member.
 

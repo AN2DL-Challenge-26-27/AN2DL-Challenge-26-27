@@ -35,7 +35,8 @@ DINOV2 = SUBMISSIONS / "dinov2_base_336_notta"                 # no TTA (TTA low
 DINOV3 = ROOT / "outputs" / "runs" / "n2_dinov3_base_384_recipe_fold0"  # no TTA
 DINOV2_5FOLD = ROOT / "outputs" / "summary" / "fold_ensemble_r2_dinov2_base_336_recipe"  # no TTA
 PSEUDO = ROOT / "outputs" / "runs" / "p1_dinov2_base_336_pseudo_fold0"  # Test 2, no TTA
-PSEUDO_FOLDS = ROOT / "outputs" / "summary" / "fold_ensemble_p1_dinov2_base_336_pseudo"  # mean of the P1 folds trained so far
+PSEUDO_5FOLD = ROOT / "outputs" / "summary" / "fold_ensemble_p1_dinov2_base_336_pseudo"  # mean of P1 folds 0-4 (kaggle_queue.py)
+PSEUDO_3FOLD = ROOT / "outputs" / "summary" / "fold_ensemble_p1_folds012"  # frozen mean of P1 folds 0-2 (behind lb4_a / lb4_b)
 
 MEMBERS = {
     "convnext_tiny_224": (CONVNEXT / "val_probabilities_e1_convnext_tiny_drop_copies_fold0.npy",
@@ -53,8 +54,10 @@ MEMBERS = {
                      DINOV2_5FOLD / "test_probabilities.npy"),
     # Test 2 (docs/10): DINOv2 fold 0 trained with soft pseudo-labels from the fold-0 lb2_a teacher (no TTA)
     "dinov2_pseudo_fold0": (PSEUDO / "val_probabilities.npy", PSEUDO / "test_probabilities.npy"),
-    # P1 fold mean (folds 0-2 as of 2026-12-01, written by kaggle_queue.py); fold-0 validation (proxy, as for dinov2_5fold)
-    "dinov2_pseudo_folds": (PSEUDO / "val_probabilities.npy", PSEUDO_FOLDS / "test_probabilities.npy"),
+    # P1 fold means; fold-0 validation (proxy, as for dinov2_5fold). The 3-fold mean is a frozen copy of
+    # folds 0-2 (2026-12-01), so lb4_* stay reproducible; the 5-fold mean (OOF 0.8663) is from 2026-12-03.
+    "dinov2_pseudo_folds": (PSEUDO / "val_probabilities.npy", PSEUDO_3FOLD / "test_probabilities.npy"),
+    "dinov2_pseudo_5fold": (PSEUDO / "val_probabilities.npy", PSEUDO_5FOLD / "test_probabilities.npy"),
 }
 
 ENSEMBLES = {
@@ -81,6 +84,15 @@ ENSEMBLES = {
     "lb4_a_dinov2_pseudo_3fold_alone": ["dinov2_pseudo_folds"],
     "lb4_b_lb2a_plus_dinov2_pseudo_3fold": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
                                             "dinov2_5fold": 2, "dinov3_base_384": 1, "dinov2_pseudo_folds": 1},
+    # P1 on all 5 folds (OOF 0.8663 vs 0.8537 for R2). lb5_b is lb4_b with the 5-fold mean (vs 0.8498);
+    # lb5_c lets the 5-fold P1 replace the 5-fold R2 at weight 2; lb5_d keeps both at weight 2.
+    "lb5_a_dinov2_pseudo_5fold_alone": ["dinov2_pseudo_5fold"],
+    "lb5_b_lb2a_plus_dinov2_pseudo_5fold": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
+                                            "dinov2_5fold": 2, "dinov3_base_384": 1, "dinov2_pseudo_5fold": 1},
+    "lb5_c_convnext3_pseudo5fold_w2_dinov3": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
+                                              "dinov2_pseudo_5fold": 2, "dinov3_base_384": 1},
+    "lb5_d_lb2a_plus_dinov2_pseudo_5fold_w2": {"convnext_tiny_224": 1, "convnext_tiny_384": 1, "convnext_small_288": 1,
+                                               "dinov2_5fold": 2, "dinov3_base_384": 1, "dinov2_pseudo_5fold": 2},
 }
 
 

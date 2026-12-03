@@ -45,6 +45,8 @@ All models are trained on CV fold 0 and scored on its 599 originals and unique i
 
 **Best combination on Kaggle (0.8483, round 2):** the three ConvNeXt runs below (TTA, weight 1 each), the mean of the five DINOv2 fold models `r2_dinov2_base_336_recipe_fold0`..`fold4` (no TTA, weight 2), and `n2_dinov3_base_384_recipe_fold0` (no TTA, weight 1); file `lb2_a_convnext3_dinov2x5fold_w2_dinov3`. All five DINOv2 fold models (folds 0, 2-4 trained on the laptop, fold 1 on Colab) are in `spaghetti1_weights_dinov2_5fold.zip` (1.61 GB, same layout and checksums as the v2 package). Its `weights_info.json` lists the per-fold scores and the `dinov2_5fold` ensemble (out-of-fold weighted F1 0.854), and its `fold_ensemble/` folder holds the 5-fold mean test probabilities and their `submission.csv`.
 
+**Pseudo-labelled DINOv2 (P1, round 3, docs/10):** `spaghetti1_weights_dinov2_pseudo_5fold.zip` (1.61 GB) holds the five models `p1_dinov2_base_336_pseudo_fold0`..`fold4` (out-of-fold weighted F1 0.8663), with checksums and saved predictions. Its `fold_ensemble/` folder has the 5-fold mean test probabilities (Kaggle 0.8495 alone), and `pseudo_labels/` has the pseudo-label CSV all five were trained on. `weights_info.json` also records the best submission, `lb5_d` (Kaggle 0.8510). Its other members come from the v2 and DINOv2 5-fold zips.
+
 **Round-1 best (0.8441):** `e1_convnext_tiny_drop_copies_fold0` + `e2_convnext_tiny_384_fold0` + `e3_convnext_small_288_fold0` (TTA probabilities) + `r2_dinov2_base_336_recipe_fold0` + `n2_dinov3_base_384_recipe_fold0` (probabilities without TTA). Validation 0.855, test-like validation 0.861. `weights_info.json` records this and the two other Kaggle-scored ensembles.
 
 ## A · Uploading (done once)

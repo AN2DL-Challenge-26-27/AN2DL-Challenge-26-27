@@ -129,9 +129,9 @@ Share of errors also made by the other model, as a fraction of the smaller error
 | 5-fold DINOv3 | Paused (2026-12-01; fold 1 stopped after 2 epochs, configs ready) | | | |
 | Test 1: per-class multipliers | Done, dropped: +0.17 points in nested CV, below the noise level | | | `lb3_a` 0.8475 (vs 0.8483) |
 | Test 2: P1 (DINOv2 + soft pseudo-labels) | Done: clean +0.5, test-like +1.3 points over R2 | 0.856 | 0.853 | 0.8409 (R2: 0.8321) |
-| 5-fold P1 | Folds 0-2 done (laptop), folds 3-4 on Colab; OOF folds 0-2 0.861 | | | `lb4_b` 0.8498 (3-fold, in ensemble) |
+| 5-fold P1 | Done (all on the laptop): OOF 0.8663 vs 0.8537 for R2 | | | 0.8495 alone (`lb5_a`); `lb5_d` 0.8510 in ensemble |
 
-**Best Kaggle score: 0.8498** (`lb4_b_lb2a_plus_dinov2_pseudo_3fold`: `lb2_a` + the pseudo-labelled DINOv2 averaged over folds 0-2, see "Round 3" at the end).
+**Best Kaggle score: 0.8510** (`lb5_d_lb2a_plus_dinov2_pseudo_5fold_w2`: `lb2_a` + the pseudo-labelled DINOv2 averaged over all 5 folds at weight 2, see "Round 3" at the end).
 
 ## Leaderboard round 1 (2026-11-27)
 
@@ -320,6 +320,34 @@ Fold-0 validation, no TTA (`experiments/robustness_check.py`, full output in `ou
 
 * `lb4_a_dinov2_pseudo_3fold_alone`: the mean of P1 folds 0-2. It changes 511 test predictions of `lb3_b` (0.8409).
 * `lb4_b_lb2a_plus_dinov2_pseudo_3fold`: `lb3_c` with the 3-fold mean in place of the single P1 model. It changes 100 predictions of `lb3_c` (0.8494) and 193 of `lb2_a`. **Kaggle public: 0.8498 (new best).**
+
+**P1 folds 3-4 (laptop, 2026-12-03):** fold 3 scored 0.8699 (R2: 0.8651) and fold 4 scored 0.8792 (R2: 0.8503). Both took about 2 h with the guard. **P1 on all 5 folds: out-of-fold weighted F1 0.8663 on 2,999 images, against 0.8537 for R2 (+1.3 points).**
+
+| Fold | 0 | 1 | 2 | 3 | 4 | OOF |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| R2 (DINOv2) | 0.8514 | 0.8383 | 0.8627 | 0.8651 | 0.8503 | 0.8537 |
+| P1 (DINOv2 + pseudo-labels) | 0.8564 | 0.8658 | 0.8598 | 0.8699 | 0.8792 | **0.8663** |
+
+Folds 1-4 are slightly optimistic, because the teacher saw them; fold 0 is the leakage-free comparison. Each fold model agrees with the 5-fold mean on 95.6-96.3% of the test images.
+
+`combine_submissions.py` now has two P1 means. `dinov2_pseudo_folds` is the frozen 3-fold mean (`outputs/summary/fold_ensemble_p1_folds012/`), so `lb4_*` stay reproducible; this was checked, and both are identical to the submitted files. `dinov2_pseudo_5fold` is the 5-fold mean. The new submissions:
+
+| File | Members (weights) | Changes vs `lb4_b` | Kaggle |
+| --- | --- | ---: | ---: |
+| `lb5_d_lb2a_plus_dinov2_pseudo_5fold_w2` | `lb2_a` + P1 5-fold at weight 2 | 166 | **0.8510 (best)** |
+| `lb5_c_convnext3_pseudo5fold_w2_dinov3` | P1 5-fold replaces R2 5-fold at weight 2 | 208 | 0.8507 |
+| `lb5_a_dinov2_pseudo_5fold_alone` | P1 5-fold mean alone | 694 | 0.8495 |
+| `lb5_b_lb2a_plus_dinov2_pseudo_5fold` | `lb4_b` with the 5-fold P1 mean (3 ConvNeXt 1, R2 5-fold 2, DINOv3 1, P1 5-fold 1) | 68 | 0.8495 |
+
+There is no fair validation score for these weights: only fold 0 is leakage-free, and there the P1 fold-0 model stands in.
+
+**Lessons from round 3 on the leaderboard:**
+
+* **The 5-fold P1 mean alone scores 0.8495**, as high as the 6-model ensemble `lb5_b` and above every ensemble before round 3 (`lb2_a` 0.8483). As a single model, P1 went from 0.8409 (fold 0) to 0.8495 (5-fold mean): **+0.86 from fold averaging**, about twice the gain fold averaging gave R2 inside an ensemble.
+* **More weight on P1 helps.** The ensembles rank by the P1 weight: weight 1 gives 0.8495 (`lb5_b`), weight 2 without R2 gives 0.8507 (`lb5_c`), and weight 2 with R2 gives 0.8510 (`lb5_d`). Each step is within the leaderboard noise, but the direction is consistent.
+* **Whole round 3: 0.8483 → 0.8510 (+0.27).** Pseudo-labelling of the test images is the largest gain since adding DINOv2.
+
+**Next ideas:** a second round of pseudo-labelling with the 5-fold P1 ensemble as the teacher; pseudo-labelling for a second family (ConvNeXt or DINOv3) so the ensemble gains diversity again; or resume the paused 5-fold DINOv3. The P1 weights are packed in `spaghetti1_weights_dinov2_pseudo_5fold.zip` (see 09).
 
 Averaging P1 over three folds adds +0.04 on top of `lb3_c`. Each step of round 3 has gained a little on the leaderboard (0.8483 → 0.8494 → 0.8498), but these gains are within the noise of the public leaderboard. The 5-fold P1 mean (after Colab folds 3-4) is the planned final member.
 

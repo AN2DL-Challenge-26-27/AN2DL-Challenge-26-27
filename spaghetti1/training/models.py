@@ -55,6 +55,15 @@ MODEL_PRESETS: dict[str, ModelPreset] = {
     "dinov3_convnext_tiny": ModelPreset(
         "convnext_tiny.dinov3_lvd1689m", "ConvNeXt-Tiny distilled from DINOv3 (LVD-1689M web images), 2025 (28 M)",
         {"image_size": 288, "batch_size": 32}),
+    "inception_v3": ModelPreset(
+        "inception_v3.tv_in1k", "Inception-v3, ImageNet-1k supervised (torchvision weights), 2015 (24 M)",
+        {"image_size": 299, "batch_size": 32}),
+    "densenet121": ModelPreset(
+        "densenet121.ra_in1k", "DenseNet-121, ImageNet-1k supervised (timm RandAugment recipe), 2017 (8 M)",
+        {"image_size": 288, "batch_size": 32}),
+    "densenet201": ModelPreset(
+        "densenet201.tv_in1k", "DenseNet-201, ImageNet-1k supervised (torchvision weights), 2017 (20 M)",
+        {"image_size": 288, "batch_size": 16, "accumulation_steps": 2}),
     "eva02_base": ModelPreset(
         "eva02_base_patch14_448.mim_in22k_ft_in22k_in1k", "EVA-02 ViT-B/14, MIM + ImageNet-22k (87 M)",
         {"image_size": 336, "batch_size": 8, "accumulation_steps": 4, "grad_checkpointing": True,
@@ -64,6 +73,9 @@ MODEL_PRESETS: dict[str, ModelPreset] = {
 # Backbones with a fixed patch or window grid; timm adapts them when ``img_size`` is passed
 # (e.g. DINOv2 at 336 px = 24 x 24 patches of 14 px).
 FIXED_SIZE_FAMILIES = ("vit_", "eva", "deit", "beit", "swin")
+# Older CNNs without stochastic depth: their timm constructors reject ``drop_path_rate``, so
+# DROP_PATH_RATE is ignored for them.
+NO_DROP_PATH_FAMILIES = ("inception_v3", "inception_v4", "inception_resnet", "densenet")
 
 
 def resolve_model(name: str) -> tuple[str, str, dict]:
@@ -81,8 +93,9 @@ def create_model(name: str, drop_path_rate: float = 0.1, pretrained: bool = True
     kwargs = {}
     if image_size and timm_name.startswith(FIXED_SIZE_FAMILIES):
         kwargs["img_size"] = image_size
-    return timm.create_model(timm_name, pretrained=pretrained, num_classes=NUM_CLASSES,
-                             drop_path_rate=drop_path_rate, **kwargs)
+    if not timm_name.startswith(NO_DROP_PATH_FAMILIES):
+        kwargs["drop_path_rate"] = drop_path_rate
+    return timm.create_model(timm_name, pretrained=pretrained, num_classes=NUM_CLASSES, **kwargs)
 
 
 def describe_presets() -> str:

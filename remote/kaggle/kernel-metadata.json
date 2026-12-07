@@ -1,0 +1,1 @@
+{"id": "nicitraedoardo/an2dl-tpu-large", "title": "an2dl tpu large", "code_file": "an2dl_tpu_large.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": false, "enable_tpu": true, "enable_internet": true, "dataset_sources": ["nicitraedoardo/an2dl-team-files"], "competition_sources": ["an2dl2627"], "kernel_sources": [], "model_sources": []}

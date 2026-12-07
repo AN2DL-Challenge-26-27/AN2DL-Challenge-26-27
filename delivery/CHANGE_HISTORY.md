@@ -28,7 +28,7 @@ smaller than that cannot be told apart.
 | **v4** | v1 without the alien overlays, same labels and folds | Aliens are artefacts absent from the test | Used by every later run (`train_folds_v4.csv`) |
 | Folds | 5-fold StratifiedGroupKFold | Balanced classes, no copy leakage | Reliable validation |
 
-### 2.2 Single models (26 – 30 Nov, `AN2DL_Pipeline_Local.ipynb`, runs 1–17)
+### 2.2 Single models (26 – 30 Nov, `AN2DL_Pipeline_ConvNeXt.ipynb`, runs 1–17)
 
 | Run | Change | Kaggle |
 |---|---|---|
@@ -69,7 +69,7 @@ From 3 Dec runs are compared on the weighted F1 of the ORIGINAL validation image
 | 36 | Swin-B with the run-35 recipe (`AN2DL_Pipeline_Swin.ipynb`) | 0.8609; ensembles 0.8638 / 0.8639 |
 | 38 | Run 35 + copies trained with their original's label | 0.8607 |
 
-### 2.5 Fast trials on ConvNeXt-Tiny (3 – 7 Dec, `AN2DL_Tiny_Trials*.ipynb`, folds 0–2)
+### 2.5 Fast trials on ConvNeXt-Tiny (3 – 7 Dec, `AN2DL_Trials_*.ipynb`, folds 0–2)
 
 | Trial | Change | Result |
 |---|---|---|

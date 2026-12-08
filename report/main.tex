@@ -1,0 +1,267 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{an2dl}
+\usepackage{graphicx}
+\usepackage{float}
+
+% =========================================================
+% Team data: 4 members.
+% Format: \member{Name Surname}{Person code}{Kaggle nickname}
+% =========================================================
+\teamname{Under-Bit-ed}
+\member{Abtin Badie}{11200414}{abtinbadie81}
+\member{Edoardo Nicitra}{10924734}{NicitraEdoardo}
+\member{Francesco Nocerino}{10859462}{engfrancesconocerino}
+\member{Daniele Cursano}{10830031}{danielecursanopolimi}
+
+
+\begin{document}
+
+\maketitle
+
+% =========================================================
+\section{Dataset Description}
+\label{sec:dataset}
+% =========================================================
+
+The task is to classify $256\times256$ RGB galaxy images into 10 morphology
+classes (Galaxy10-DECaLS-like~\cite{walmsley2022gzd}, named after pasta), scored by
+weighted F1. There are 4,328 labelled training images and 14,736 test images. The
+classes are imbalanced 9:1 (Gnocchi 744 images, Penne 83), and the disturbed
+(Spaghetti), tight (Fusilli stretti) and loose (Riccioli) spiral classes are
+visually close. Many test images carry colour casts, darkening, blur, noise and
+overlays that are rare in training; a third of them also have their RGB channels
+permuted (E9).
+
+% =========================================================
+\section{Pre-processing}
+\label{sec:preprocessing}
+% =========================================================
+
+No image is modified: the cleaning writes manifests of the kept images, their
+duplicate group and their fold.
+\begin{itemize}
+    \item \textbf{Overlays.} 332 training images with a pasted alien face (found by
+    a colour rule) and 1 blank frame are removed.
+    \item \textbf{Near-duplicates.} 721 sky cutouts appear as one original plus
+    1--5 brightened, noisier copies with the neighbouring label
+    (Gnocchi$\leftrightarrow$Ravioli, barred$\leftrightarrow$tight spiral). They are
+    found by matching background stars (A.~Badie, copies dropped) or by high-pass
+    correlation $\geq0.97$ with union-find groups (E.~Nicitra, data ``v4'', copies
+    later trained with their original's label).
+    \item \textbf{Folds.} 5-fold \texttt{StratifiedGroupKFold}, each duplicate group
+    in one fold; validation on originals and unique images only.
+    \item \textbf{Augmentation.} Free rotation, flips, scale and shift with reflection
+    padding; test-like colour gains and channel mixing, brightness, gamma, blur, light
+    noise and synthetic overlays.
+\end{itemize}
+
+% =========================================================
+\section{Experiments Log}
+\label{sec:log}
+% =========================================================
+
+Our best submission (\textbf{0.8786} public) averages three ConvNeXt-Base models
+trained with test pseudo-labels (E.~Nicitra) and the 5-fold DINOv2-Base of
+A.~Badie, rescales two class probabilities, and predicts 5,238 test images after
+restoring their RGB channel order. Figure~\ref{fig:flow} gives the chronology and
+shows how the lines of work converge; below, the work is grouped by author. All
+models use \texttt{timm}~\cite{rw2019timm} ImageNet checkpoints,
+AdamW~\cite{loshchilov2019adamw} with cosine decay and the grouped folds (fold 0,
+$\approx600$ images, for fast tests: $\pm1.5$ points is noise). Two offline values
+mean clean / test-like validation (E3).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth,height=4.5cm,keepaspectratio]{mermaid-diagram (2).png}
+    \caption{Chronology of the four lines of work
+    (public leaderboard scores). Solid arrows:
+    steps of one line; dashed arrows:
+    cross-team contributions.}
+    \label{fig:flow}
+\end{figure}
+% ---------------------------------------------------------
+\subsection{A.~Badie: ConvNeXt-T, DINOv2/DINOv3, Test-like Validation}
+\label{exp:badie}
+% ---------------------------------------------------------
+\textbf{E1.} With ConvNeXt-Tiny~\cite{liu2022convnext}, the copy-label policies,
+larger inputs and ConvNeXt-Small are within noise, but averaging three models gains
+about 1 point. \textbf{E3.} DINOv2-Base/14 with
+registers~\cite{oquab2024dinov2,darcet2024registers} at 336\,px, with MixUp, EMA and
+layer-wise LR decay~\cite{bao2022beit}, adds a second family.
+DINOv3~\cite{simeoni2025dinov3} is weaker on clean validation but more robust on
+Kaggle; a test-like validation (the fold with the training corruptions) explains it,
+and from here ensembles are chosen on both. \textbf{E4.} Averaging DINOv2 over 5
+folds removes real model noise; fitted class multipliers do not help. This 5-fold
+DINOv2 enters the final ensemble. \textbf{E6.} A DINOv2 student trained on the 60\%
+most confident, sharpened~\cite{hinton2015distilling} test pseudo-labels per class
+gains 0.9 points on Kaggle, as predicted by test-like, not clean, validation.
+
+\begin{results}
+    E1: ConvNeXt-T 224 + T 384 + S 288 (TTA) & 0.856 & 0.8371 \\
+    E3: + DINOv2; + DINOv3 & 0.859; 0.855 / 0.861 & 0.8410; 0.8441 \\
+    E4: E3 ensemble, DINOv2 on 5 folds ($\times2$) & 0.856 / 0.863 & 0.8483 \\
+    E6: + soft-pseudo DINOv2 ($\times2$) & -- & 0.8510 \\
+\end{results}
+
+% ---------------------------------------------------------
+\subsection{E.~Nicitra: ConvNeXt-Base, Pseudo-labels, RGB Channel Fix}
+\label{exp:nicitra}
+% ---------------------------------------------------------
+\textbf{E2.} On the v4 data we scale ConvNeXt from Tiny to Base, upsampling the
+input to 384\,px inside the model; EMA of the weights and the test-like augmentation
+give the best single model (run 17). \textbf{E5.} Test images with teacher (run 17 +
+team DINOv2) confidence $\geq0.7$ join training~\cite{lee2013pseudo}, and training
+labels contradicted by a confident ($\geq0.9$) OOF prediction are dropped; round 2
+uses the round-1 ensemble as teacher. Students stay just below their teacher but add
+to the ensemble. Run 38 (soft labels on all test images, light noise, copies with
+their original's label) later replaces run 21. Two class factors (Spaghetti
+$\times1.5$, tight spiral $\times0.7$) help, unlike fitted multipliers, but were
+chosen on the leaderboard. A third round, relabelling and members without
+pseudo-labels (EfficientNetV2-S) did not help. \textbf{E9.} We compare each image's
+galaxy and sky colours ($\log R/G$, $\log B/G$) with the training distribution
+(Mahalanobis distance) under the 6 channel orders. For 17.7\% of the test one order
+halves the distance (training: 7 of 2,978) and the 5 swaps are equally frequent: the
+channels were shuffled on purpose, yet the models stay confident on these images.
+Without retraining we restore the order and predict again. Three detectors (under
+2.5\% training false alarms) each add images the previous one missed: mean galaxy
+colour, core and disc colours separately, and galaxy-independent fingerprints
+(per-channel sky noise, star colours); a re-check fixes 172 more
+(Figure~\ref{fig:errors}, right).
+
+\begin{results}
+    E2: ConvNeXt-T 224 $\to$ B 384; + EMA, augmentation & -- & 0.8266 $\to$ 0.8485; 0.8538 \\
+    E5: pseudo-label students, round 1 / 2 & -- & 0.8583 / 0.8603 \\
+    E5: run 27 $\times2$ + 21 + 17 + DINOv2, class factors & -- & 0.8652 \\
+    E9: detector 1 (2,614 images), run 38 for run 21 & -- & 0.8703 \\
+    E9: + detector 2 (1,925) / + detector 3 (656) & -- & 0.8766 / 0.8782 \\
+    \textbf{E9: + re-check (172), final} & -- & \textbf{0.8786} \\
+\end{results}
+
+% ---------------------------------------------------------
+\subsection{D.~Cursano: Other Backbones (E7)}
+\label{exp:cursano}
+% ---------------------------------------------------------
+Despite strong offline performance, EVA-02-Base (E3 recipe) shares 85\% of its
+errors with DINOv2 and loses 3 points on Kaggle. Inception-v3 and DenseNet-121
+underperform the existing backbones, with negligible ensemble gains. None is retained.
+
+\begin{results}
+    EVA-02-B 336, fold 0 & 0.846 & 0.8157 \\
+    Inception-v3 299 / DenseNet-121 288, 5 folds (OOF) & 0.817 / 0.827 & -- \\
+\end{results}
+
+% ---------------------------------------------------------
+\subsection{F.~Nocerino: Class-wise Ensemble Optimization (E8)}
+\label{exp:nocerino}
+% ---------------------------------------------------------
+The OOF analysis of run 28 (E5) points to classes 0, 6 and 7 as the main room for
+improvement. Class-specific blending weights for the soft-pseudo DINOv2 (E6) and
+per-class multipliers are optimised jointly by cross-validation. The small offline
+gain does not reach the leaderboard, so this ensemble (F10) is not used.
+
+\begin{results}
+    Run 28 (E5, baseline) / F10 class-wise ensemble & 0.8764 / 0.8773 (OOF) & 0.8643 / 0.8643 \\
+\end{results}
+
+\textbf{Comparison.} Mixing model families, fold averaging, pseudo-labels on the test
+(+2.4 points for the same ConvNeXt-T) and, above all, inspecting the test images
+(+1.3 points, no retraining) helped; other backbones, fitted multipliers and
+relabelling did not. Limitations: about 10\% of validation images are wrong for every
+model (ambiguous disturbed and spiral labels, Figure~\ref{fig:errors}), and the final weights and factors were
+chosen on the public leaderboard. Future work: retrain the students on the corrected
+test and try larger backbones.
+
+
+\begin{figure}[h]
+    \centering
+    \raisebox{-0.5\height}{\includegraphics[width=0.36\linewidth]{figures/final_confusion.png}}\hfill
+    \raisebox{-0.5\height}{\includegraphics[width=0.6\linewidth]{figures/rgb_fix_examples.png}}
+    \caption{Left: out-of-fold confusion matrix of the final ensemble on the original
+    training images (optimistic: the pseudo-label teachers saw the folds); most errors
+    fall between disturbed (0), tight (6) and loose (7) spirals. Right: test galaxies
+    with permuted RGB channels, as given and after restoring the order (E9), with the
+    final prediction.}
+    \label{fig:errors}
+\end{figure}
+
+\mainbodyend % Marks the end of the page-limited main body. Do not remove.
+
+% =========================================================
+\newpage
+\bibliographystyle{abbrv}
+\bibliography{references}
+
+% =========================================================
+% APPENDIX (not counted in the page limit)
+% =========================================================
+\appendix
+
+\section{Team Contributions (mandatory)}
+\textbf{Abtin Badie}: data cleaning pipeline (alien and blank-frame detection,
+near-duplicate matching, grouped folds), augmentation, training and evaluation
+code, experiments E1, E3, E4, E6 (test-like validation, DINOv2/DINOv3, the 5-fold
+DINOv2 of the final ensemble, soft pseudo-labelling), documentation and first report
+draft.\\
+\textbf{Edoardo Nicitra}: data analysis and v1/v4 cleaning (near-duplicate groups,
+folds), ConvNeXt pipeline and experiments E2, E5 and E9 (ConvNeXt-Base, pseudo-label
+rounds, label cleaning, class factors, RGB channel detectors), final ensemble and
+submissions, delivery notebook reproducing the final submission, TPU scripts for
+larger models.\\
+\textbf{Daniele Cursano}: experiment E7 (EVA-02 on Colab; Inception-v3 and
+DenseNet-121 on 5 folds on Kaggle), their configs, training-code support for CNNs
+without stochastic depth, a Colab notebook for training new backbones from the
+Drive dataset, and the results and documentation for these models.\\
+\textbf{Francesco Nocerino}: contribution to the design and development of the
+training pipeline, experimentation with pretrained backbones from past best
+submissions, pseudo-labelling and class-specific augmentation, class-wise ensemble
+optimization (E8), evaluation of OOF predictions, leaderboard submissions, report
+organization and writing.
+
+\section{Use of AI and External Tools (mandatory)}
+\begin{itemize}
+    \item \textbf{Claude Code} (Anthropic, model Claude Opus 5.5): writing and
+    debugging the training and evaluation code, monitoring the experiments, the
+    colour analysis of the test images, writing the project documentation, and
+    drafting and editing this report.
+    \item \textbf{Google Gemini} (Gemini 3 Pro) and \textbf{OpenAI ChatGPT}
+    (GPT-6.2), deep-research mode: literature review of fine-tuning recipes,
+    pretrained general-purpose backbones and semi-supervised learning. We checked
+    their findings against our own data before using them (\texttt{docs/10} in the
+    repository). They led to the training recipe of E3 and to the ideas tested in E4
+    and E6.
+    \item \textbf{OpenAI ChatGPT} (GPT-6.2, F.~Nocerino): support in training
+    pipeline development, code generation and debugging, OOF performance analysis,
+    design suggestions, interpretation of experimental results through visual
+    reporting on given results. AI-generated suggestions, where used, were evaluated
+    through local validation and leaderboard submissions.
+\end{itemize}
+
+\section{Additional Material (optional)}
+
+\textbf{Repository and model weights.}\label{app:links}
+\begin{itemize}
+    \item \textbf{Code and documentation} (team repository; the work of A.~Badie
+    is on \texttt{main}, teammates use their own branches; the notebook
+    \texttt{delivery/AN2DL\_Delivery.ipynb} reproduces the final submission):\\
+    \url{https://github.com/AN2DL-Challenge-26-27/AN2DL-Challenge-26-27}
+    \item \textbf{Google Drive} (cleaned dataset package, weights of all trained
+    models, submission files; request access to read the files):\\
+    \url{https://drive.google.com/drive/folders/1lnsGIXf0k_0wKLkwrwdZnJybbyy55MwH?usp=sharing}
+\end{itemize}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccccccccc@{}}
+    \toprule
+    Fold-0 F1 per class & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+    \midrule
+    ConvNeXt-T 384 (E1)          & .54 & .91 & .91 & .93 & .80 & .87 & .75 & .72 & .97 & .94 \\
+    DINOv2-B 336 (E3)            & .38 & .89 & .93 & .92 & .78 & .88 & .81 & .72 & .93 & .94 \\
+    DINOv3 ViT-B 384 (E3)        & .41 & .92 & .93 & .93 & .82 & .86 & .82 & .70 & .93 & .94 \\
+    Soft-pseudo DINOv2 (E6)      & .53 & .91 & .93 & .95 & .82 & .87 & .80 & .72 & .93 & .94 \\
+    \bottomrule
+\end{tabular}
+\end{center}
+
+
+\end{document}

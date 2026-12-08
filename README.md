@@ -150,17 +150,6 @@ Offline evaluation was performed on 2,977 common OOF samples. A proxy ensemble w
 
 F10 improved the offline proxy by approximately 0.085 percentage points and matched the best public leaderboard score of **0.8643**.
 
-### Additional augmentation experiments
-
-Following the ensemble experiments, we investigated whether targeted augmentation could improve the underlying ConvNeXt-Base model rather than further optimizing ensemble weights.
-
-| Experiment | Description |
-| --- | --- |
-| AUG01 | Class-specific augmentation targeting classes 0, 6 and 7 |
-| AUG04 | Class-specific augmentation combined with hard-example augmentation |
-
-Both experiments were designed around the Run35 training recipe, preserving the backbone, five-fold cross-validation, soft pseudo-labels, EMA and test-time augmentation.
-
 ### Conclusions and limitations
 
 Class-wise blending proved to be a competitive alternative to global probability averaging. More complex adaptive ensemble strategies did not consistently improve leaderboard performance, suggesting diminishing returns from further post-processing.

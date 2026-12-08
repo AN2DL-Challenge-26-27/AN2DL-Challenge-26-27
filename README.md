@@ -72,10 +72,102 @@ Evidence and alternatives: [docs/03_PREPROCESSING.md](docs/03_PREPROCESSING.md).
 | **3 ConvNeXt + DINOv2 5-fold mean (weight 2) + DINOv3** | 0.856 (test-like 0.863)* | **0.8483** |
 
 \* With the fold-0 DINOv2 model standing in for the 5-fold mean (see docs/10).
+## Advanced Ensemble Optimization (FN-branch)
 
-The best single model is DINOv2: out-of-fold weighted F1 0.854 over all 5 folds. DINOv3 is the most robust to the test images' corruptions. Next: 5-fold DINOv3.
+This branch extends the original training pipeline with additional experiments on model complementarity, pseudo-labelling, class-wise ensemble optimization and targeted data augmentation.
 
-Details: [docs/08](docs/08_TRAINING_AND_RESULTS.md) (training, all results), [docs/10](docs/10_RESEARCH_REVIEW_AND_PLAN.md) (research review, DINOv2/DINOv3, leaderboard lessons), [docs/09](docs/09_MODEL_WEIGHTS_AND_REPRODUCTION.md) (weights and reproduction without retraining).
+### Experimental approach
+
+Starting from the strongest available ConvNeXt and DINOv2 ensembles, we investigated whether combining predictions at the class level could outperform conventional global weighted averaging.
+
+The experimental workflow included:
+
+- Global probability blending across different model families and training recipes.
+- Out-of-fold (OOF) performance analysis and identification of challenging classes.
+- Class-specific ensemble weights and prediction score calibration.
+- Joint optimization of blending weights and class multipliers through cross-validation.
+- Confidence-, disagreement- and margin-based adaptive ensembles.
+- Class-specific augmentation and hard-example augmentation targeting classes 0, 6 and 7.
+
+### Best submission: F10
+
+Preliminary OOF analysis identified classes 0, 6 and 7 as the main sources of improvement potential. Instead of assigning the same ensemble weights to every class, F10 selectively incorporates predictions from a pseudo-labelled DINOv2 model into the Run28 ensemble.
+
+The final decision score for each class is computed as:
+
+$$s_c(x) = m_c \left[(1-w_c)p_{\mathrm{Run28}}(c|x) + w_c p_{\mathrm{P1}}(c|x)\right]$$
+
+where `w` represents the class-specific blending weights and `m` represents the class-specific score multipliers.
+
+The predicted class is the one with the highest resulting score.
+
+#### Final configuration
+
+| Class | DINOv2 P1 weight | Score multiplier |
+| ---: | ---: | ---: |
+| 0 | 0.0% | 1.5443 |
+| 1 | 0.0% | 1.0100 |
+| 2 | 1.0% | 1.0344 |
+| 3 | 2.25% | 1.0050 |
+| 4 | 0.0% | 0.9899 |
+| 5 | 7.5% | 0.9899 |
+| 6 | 5.5% | 0.9849 |
+| 7 | 2.0% | 1.0100 |
+| 8 | 0.0% | 0.9899 |
+| 9 | 0.0% | 0.9849 |
+
+The optimization preserves the strongest components of the original ensemble while selectively exploiting the complementary predictions of DINOv2 P1.
+
+### Experimental results
+
+| Experiment | Description | Kaggle public |
+| --- | --- | ---: |
+| Run23 | Reference ensemble | 0.8615 |
+| F01 | Run23 + DINOv2 P1 + DINOv3 | 0.8609 |
+| F01_v2 | Run23 (90%) + DINOv2 P1 (10%) | 0.8623 |
+| Run28 | Refined pseudo-labelled ensemble | 0.8643 |
+| F06 | Run28 (95%) + DINOv2 P1 (5%) | 0.8634 |
+| F07 | Run28 (90%) + DINOv2 P1 (10%) | 0.8633 |
+| **F10** | **Joint class-wise blending and calibration** | **0.8643** |
+| F16 | Focused class-wise optimization | 0.8637 |
+| F19 | Further ensemble refinement | 0.8641 |
+| F25 | Refined ensemble configuration | 0.8640 |
+| F26 | Refined ensemble configuration | 0.8640 |
+| F32 | Selective Run35 blending for classes 0, 6 and 7 | 0.8639 |
+| F33 | Confidence-based adaptive ensemble | 0.8629 |
+| F34 | Disagreement-based adaptive ensemble | 0.8635 |
+| F35 | Margin-based adaptive ensemble | 0.8620 |
+
+#### Offline validation
+
+| Configuration | OOF weighted F1 (proxy) |
+| --- | ---: |
+| Run28 proxy | 0.876402 |
+| DINOv2 P1 | 0.860734 |
+| **F10** | **0.877253** |
+
+Offline evaluation was performed on 2,977 common OOF samples. A proxy ensemble was necessary because complete OOF predictions were unavailable for one of the Run28 components.
+
+F10 improved the offline proxy by approximately 0.085 percentage points and matched the best public leaderboard score of **0.8643**.
+
+### Additional augmentation experiments
+
+Following the ensemble experiments, we investigated whether targeted augmentation could improve the underlying ConvNeXt-Base model rather than further optimizing ensemble weights.
+
+| Experiment | Description |
+| --- | --- |
+| AUG01 | Class-specific augmentation targeting classes 0, 6 and 7 |
+| AUG04 | Class-specific augmentation combined with hard-example augmentation |
+
+Both experiments were designed around the Run35 training recipe, preserving the backbone, five-fold cross-validation, soft pseudo-labels, EMA and test-time augmentation.
+
+### Conclusions and limitations
+
+Class-wise blending proved to be a competitive alternative to global probability averaging. More complex adaptive ensemble strategies did not consistently improve leaderboard performance, suggesting diminishing returns from further post-processing.
+
+The main remaining challenges are label ambiguity, irregular galaxy classification and the limited availability of fully comparable OOF predictions. Improvements measured on the offline proxy should therefore not be interpreted as guaranteed leaderboard improvements.
+
+**Best public leaderboard weighted F1: 0.8643 (F10).**
 
 ## Repository layout
 

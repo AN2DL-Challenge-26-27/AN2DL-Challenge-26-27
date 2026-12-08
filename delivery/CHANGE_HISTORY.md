@@ -115,10 +115,41 @@ Lessons:
 - about 10% of the images are wrong for every model (mostly Spaghetti, Riccioli and the spiral classes), most likely
   because their labels are ambiguous.
 
+### 2.8 Test images with permuted RGB channels (8 Dec)
+
+A hint from another team ("issues with the RGB channels") led to a colour study of every image: sky and galaxy colour as
+log R/G and B/G, compared with the training distribution (Mahalanobis distance), for each of the 6 channel orders.
+
+| Finding / change | Result |
+|---|---|
+| 21% of the test images are far from the training colours (training: 1.7%) | purple, pink, green, blue galaxies |
+| For 2,614 test images (17.7%) one channel order halves the distance; in the training set only 7 of 2,978 | the 5 possible swaps are about equally frequent: channels shuffled on purpose |
+| Those images put back in order and predicted again by the 4 ensemble members (saved checkpoints, no retraining); predictions recomputed without the fix match the saved ones exactly | 191 test predictions changed; confidence on them 0.866 → 0.877 |
+| **Ensemble with the fix** | **Kaggle 0.8696** (from 0.8652) |
+| Looser rules: + 612 / + 1,282 images (about 10–15% false alarms) | 0.8695 / 0.8699: same within noise, the strict rule is kept |
+| Fusilli stretti factor after the fix: × 0.85 / × 1.0 instead of × 0.7 | 0.8688 / 0.8682: × 0.7 kept |
+| Sky level put back to the training value for 5,139 test images (35% outside the training range) | 27 predictions changed: not submitted (the models were already insensitive) |
+| Near-duplicates inside the test / blur / colour cast / scale / gamma / inverted images | 13 pairs / mild blur already covered by augmentation / negligible: no change |
+| **Run 38 (copies trained with their original's label) in place of run 21**, with the RGB fix | **Kaggle 0.8703**; run 38 added as a fifth member: 0.8693 |
+| Spaghetti / Riccioli and spiral boundaries studied with hand-made morphology (asymmetry, concentration, tails, companions) and galleries | differences on average, no information beyond the model: inconsistent labels |
+| Class factors re-checked after the fix: Spaghetti × 1.75 / × 2.0, Penne × 1.25 + Riccioli × 0.95 | all below 0.8703: kept × 1.5 / × 0.7 |
+| Second sweep of test alterations: centring, JPEG, saturation, inverted channel, overlays | none; but 716 galaxies with a **pink core and a green disc** |
+| **Second RGB detector, core and disc colours measured separately** (the first averaged them and missed green/blue swaps) | rules of growing width: 0.8728, 0.8740, 0.8756, 0.8763, 0.8762, **0.8766** (1,925 more images, 2.4% training false alarms) |
+| Uncertain test images by class pair (gallery) | uncertainty on the spiral / disturbed boundaries, no longer linked to colour (residual colour anomalies 1.6%, same share in certain and uncertain images) |
+| **Third RGB detector, galaxy-independent fingerprints: per-channel sky noise and star colours** (they agree with the galaxy detectors on 61% / 74% of the corrected images, chance 17%) | noise and stars agree: 392 more images, 0.03% training false alarms, **0.8774**; + noise alone (strict): 656, **0.8782** |
+| **Re-check with the fingerprints**: 129 corrected images re-corrected with the swap on which noise and stars clearly agree; 43 more from the stars alone | **0.8786** |
+| Wider fingerprint rules on never-corrected images | 107 candidates with ~35 expected false alarms: not used |
+| Background measures: star width (blur), noise per channel after the fix, channel misalignment | no blur; noise ratios back to normal (confirms the fixes); R/B shifted by 2–4 px in ~8% of the test, realignment lowered the model confidence (0.856 → 0.837): probably natural, not submitted |
+| Prepared, not submitted (team out of submissions): undo the 109 corrections the fingerprints reject (confidence 0.826 → 0.862), 18-view TTA on the uncertain images (neutral confidence), run 35 added / in place of run 17 | unknown |
+
+Lesson: the largest gain in days came from looking at the test images, not from a new model. The models were confident
+on the permuted images (0.866, as on the others): confidence did not reveal the problem.
+
 ## 3. What worked and what did not
 
 | Worked | Gain |
 |---|---|
+| Test images with permuted RGB channels put back in order before prediction (Kaggle, three detectors + re-check) | +0.0044 (0.8652 → 0.8696), then +0.0063 (0.8703 → 0.8766), then +0.0020 (→ 0.8786) |
 | Pseudo-labels on the test images (same Tiny, Kaggle) | +0.024 (0.8373 → 0.8615) |
 | Ensemble of different families (clean validation, ConvNeXt-B + DINOv2) | +0.014 |
 | Data v4, EMA, extra augmentation (run 11 → 17) | +0.005 |
@@ -135,6 +166,12 @@ Lessons:
 
 ## 4. Current state
 
-- Best submission: **0.8652** (run 28 ensemble + two class factors).
-- Running: ConvNeXt-L and DINOv3-L on the Kaggle TPU.
-- To do: delivery notebook, choice of the 2 final submissions.
+- Best submission: **0.8786** (run 27 × 2 + run 38 + run 17 + DINOv2, two class factors, 5,238 test images with their
+  RGB channels put back in order by three detectors and a re-check). Second final submission: the same before the
+  re-check (0.8782).
+- Future work: retrain the pseudo-label students on the corrected test images (a third of their pseudo-labels came from
+  images with permuted channels).
+- Delivery notebook: `delivery/AN2DL_Delivery.ipynb`, reproduces the best submission exactly (`MODE = "saved"`).
+- Running: ConvNeXt-L fold 1 on a Colab TPU v5e-1; ConvNeXt-L fold 0 and DINOv3-L folds 0–1 queued on a Kaggle
+  TPU v5e-8 (`remote/`). Both use the RGB fix on the test images.
+- To do: choice of the 2 final submissions.

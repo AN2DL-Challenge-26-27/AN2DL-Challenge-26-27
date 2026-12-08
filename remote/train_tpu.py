@@ -13,6 +13,7 @@ import torchvision.transforms.functional as TF
 from torchvision.transforms import InterpolationMode, TrivialAugmentWide
 from sklearn.metrics import f1_score
 import timm, timm.optim
+import torch_xla
 import torch_xla.core.xla_model as xm
 import torch_xla.distributed.parallel_loader as pl
 
@@ -65,8 +66,8 @@ class TrainAug:
 
 
 class DS(torch.utils.data.Dataset):
-    def __init__(self, paths, targets=None, aug=None, view=0, mean=None, std=None):
-        self.paths, self.targets, self.aug, self.view = paths, targets, aug, view
+    def __init__(self, paths, targets=None, aug=None, view=0, mean=None, std=None, perms=None):
+        self.paths, self.targets, self.aug, self.view, self.perms = paths, targets, aug, view, perms
         self.mean, self.std = torch.tensor(mean).view(3, 1, 1), torch.tensor(std).view(3, 1, 1)
 
     def __len__(self):
@@ -74,6 +75,8 @@ class DS(torch.utils.data.Dataset):
 
     def __getitem__(self, i):
         x = load_uint8(self.paths[i])
+        if self.perms is not None and self.perms[i] is not None:   # RGB fix: channels back in order
+            x = x[list(self.perms[i])]
         if self.aug is not None:
             x = self.aug(x)
         else:
@@ -155,7 +158,7 @@ def main():
     R = RECIPES[a.recipe]
     out = os.path.join(a.out, f"{a.recipe}_fold{a.fold}"); os.makedirs(out, exist_ok=True)
     random.seed(a.fold); np.random.seed(a.fold); torch.manual_seed(a.fold)
-    device = xm.xla_device()
+    device = torch_xla.device() if hasattr(torch_xla, "device") else xm.xla_device()
     log(f"{a.recipe} fold {a.fold} smoke={a.smoke} | device {device} | timm {timm.__version__} | torch {torch.__version__}")
 
     folds = pd.read_csv(find("train_folds_v4.csv"), dtype={"id": str})
@@ -168,6 +171,12 @@ def main():
     tr_paths = [os.path.join(train_dir, f"{i}.png") for i in folds["id"][~is_val]]
     va_paths = [os.path.join(train_dir, f"{i}.png") for i in folds["id"][is_val]]
     te_paths = [os.path.join(test_dir, f"{i}.png") for i in sample["id"]]
+    te_perms = [None] * len(te_paths)                      # RGB fix: test images with permuted channels
+    perm_file = glob.glob(f"{DATA_ROOT}/**/test_rgb_perm.csv", recursive=True)
+    if os.environ.get("RGB_FIX", "1") != "0" and perm_file:
+        pm = pd.read_csv(perm_file[0], dtype={"id": str}).set_index("id")["perm"].to_dict()
+        te_perms = [tuple(int(c) for c in pm[i].split(",")) if i in pm else None for i in sample["id"]]
+    log(f"RGB fix: {sum(p is not None for p in te_perms)} test images with channels put back in order")
     eye = np.eye(N_CLASSES, dtype=np.float32)
     tr_targets = eye[y_orig[~is_val]] * (1 - SMOOTH) + SMOOTH / N_CLASSES
     paths, targets = list(tr_paths), [tr_targets]
@@ -188,7 +197,8 @@ def main():
     ema = copy.deepcopy(model)
     opt = timm.optim.create_optimizer_v2(model.m, opt="adamw", lr=R["lr"], weight_decay=R["wd"],
                                          **({"layer_decay": R["layer_decay"]} if R["layer_decay"] else {}))
-    train_ds = DS(paths, targets, aug=TrainAug(), mean=mean, std=std)
+    train_perms = [None] * len(tr_paths) + (te_perms if R["pseudo"] else [])
+    train_ds = DS(paths, targets, aug=TrainAug(), mean=mean, std=std, perms=train_perms)
     loader = torch.utils.data.DataLoader(train_ds, batch_size=BATCH, shuffle=True, drop_last=True, num_workers=NUM_WORKERS,
                                          collate_fn=collate_mix, persistent_workers=True, prefetch_factor=4)
     steps_ep = len(loader) if not a.smoke else 30
@@ -204,6 +214,7 @@ def main():
             if i >= steps_ep:
                 break
             f = step / max(1, warm) if step < warm else 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, total - warm)))
+            f = min(max(f, 1e-6), 1 - 1e-6)    # never exactly 0 or 1: XLA would compile a new graph for them
             for g, b in zip(opt.param_groups, base_lrs):
                 g["lr"] = b * f
             with torch.autocast("xla", dtype=torch.bfloat16):
@@ -227,12 +238,13 @@ def main():
         log(f"epoch {ep}/{epochs} | loss {tl:.3f} | wF1 originals {f1o:.4f}{' *best*' if improved else ''} | {time.time() - t0:.0f} s")
     ema.load_state_dict(best_state)
     t0 = time.time(); views = range(2) if a.smoke else range(8)
-    tp = np.mean([predict(ema, DS(te_paths, view=v, mean=mean, std=std), device, n_limit=64 if a.smoke else None)
+    tp = np.mean([predict(ema, DS(te_paths, view=v, mean=mean, std=std, perms=te_perms), device, n_limit=64 if a.smoke else None)
                   for v in views], axis=0)
     np.save(os.path.join(out, "test_probs.npy"), tp)
     if not a.smoke:
         pd.DataFrame({"id": sample["id"], "label": tp.argmax(1)}).to_csv(os.path.join(out, "submission.csv"), index=False)
     pd.DataFrame({"id": folds["id"][is_val].to_numpy()[:len(p)]}).to_csv(os.path.join(out, "val_ids.csv"), index=False)
+    torch.save(best_state, os.path.join(out, "best_ema.pt"))   # weights of the best epoch (EMA)
     json.dump({"recipe": a.recipe, **R, "best_f1_originals": best}, open(os.path.join(out, "summary.json"), "w"), indent=1)
     log(f"DONE {a.recipe}: best wF1 originals {best:.4f} | test TTA {time.time() - t0:.0f} s")
 
